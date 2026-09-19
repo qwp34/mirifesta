@@ -76,11 +76,11 @@ export function ActionReport({ report }: { report: Report }) {
           <table className="table">
             <thead>
               <tr>
-                <th>일자</th>
-                <th>추가 방문객</th>
-                <th>배치 비율</th>
-                <th>안전요원</th>
-                <th>상태</th>
+                <th scope="col">일자</th>
+                <th scope="col">추가 방문객</th>
+                <th scope="col">배치 비율</th>
+                <th scope="col">안전요원</th>
+                <th scope="col">상태</th>
               </tr>
             </thead>
             <tbody>

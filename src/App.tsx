@@ -187,6 +187,17 @@ export default function App() {
               ]}
             />
           )}
+          {/* 목차 아래 빈 자리는 억지로 채우지 않는다. 시선이 오른쪽 데이터로 가야 하므로
+              가장 약한 톤으로 데이터 기준 시점만 남긴다. */}
+          <p className="sidebar__stamp">
+            데이터 최종 업데이트
+            <time dateTime={bundle.generatedAt}>
+              {new Date(bundle.generatedAt).toLocaleString('ko-KR', {
+                dateStyle: 'long',
+                timeStyle: 'short',
+              })}
+            </time>
+          </p>
         </div>
 
         <div className="stack">

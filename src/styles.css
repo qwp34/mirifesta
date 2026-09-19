@@ -186,11 +186,17 @@ body {
   padding: 16px 18px 18px;
 }
 
+/* 대시보드는 한 화면에 넓게 펼쳐 읽는 화면이다.
+   문서형 고정폭(1180px)을 쓰면 넓은 모니터에서 오른쪽이 통째로 비어 보인다.
+   폭을 넉넉히 열되 무한정 늘리지는 않고(가로 스캔 거리가 길어지면 표가 읽히지 않는다),
+   남는 자리는 margin-inline:auto 로 좌우에 똑같이 나눠 균형을 맞춘다. */
 .stack {
   display: flex;
   flex-direction: column;
-  padding: 24px 28px 64px;
-  max-width: 1180px;
+  padding: 24px clamp(28px, 2.6vw, 56px) 64px;
+  max-width: 1560px;
+  margin-inline: auto;
+  width: 100%;
   min-width: 0;
   /* 카드 안 패딩은 그대로 두고 카드 사이만 벌린다.
      안쪽까지 늘리면 세로 길이가 급격히 늘어 한 화면에 들어오는 정보가 줄고,
@@ -272,6 +278,8 @@ body {
   position: sticky;
   top: 57px;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border-right: 1px solid var(--grid);
   padding: 22px 18px 28px;
@@ -296,6 +304,27 @@ body {
   margin-top: 8px;
   padding-top: 18px;
   border-top: 1px solid var(--grid);
+}
+
+.sidebar__stamp {
+  margin: auto 0 0;
+  padding-top: 24px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  opacity: 0.75;
+}
+
+.sidebar__stamp time {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .sidebar__stamp {
+    margin-top: 16px;
+    padding-top: 0;
+  }
 }
 
 @media (max-width: 900px) {
@@ -941,15 +970,21 @@ body {
   color: var(--text-muted);
 }
 
+/* 표 — 「디지털 정부서비스 UI/UX 가이드라인」 표 편
+   · 본문과 같은 계열의 크기를 쓰고 셀 여백을 충분히 준다
+   · 헤더는 면으로 구분하고, 스크롤되는 표에서는 헤더가 따라온다
+   · 콘텐츠 폭이 넓어질수록 행을 가로로 따라가다 놓치기 쉬우므로 행 강조를 둔다 */
 .table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .table th,
 .table td {
-  padding: 7px 8px;
+  padding: 10px 12px;
   text-align: right;
   border-bottom: 1px solid var(--grid);
   font-variant-numeric: tabular-nums;
@@ -962,14 +997,48 @@ body {
 }
 
 .table thead th {
-  color: var(--text-muted);
-  font-weight: 600;
-  font-size: 13px;
-  border-bottom-color: var(--axis);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-weight: 650;
+  font-size: 13.5px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--axis);
+}
+
+.table thead th:first-child {
+  border-top-left-radius: 8px;
+}
+
+.table thead th:last-child {
+  border-top-right-radius: 8px;
+}
+
+/* 행 강조는 색만으로 뜻을 전하지 않는다 — 단순 위치 추적용 보조 장치다. */
+.table tbody tr:hover td {
+  background: var(--surface-sunken);
 }
 
 .table tbody tr:last-child td {
   border-bottom: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .table tbody tr td {
+    transition: background-color 0.12s ease;
+  }
+}
+
+/* 고대비 모드에서는 면이 아니라 선으로 구분한다. */
+:root[data-theme='contrast'] .table th,
+:root[data-theme='contrast'] .table td {
+  border-bottom: 2px solid var(--border);
+}
+
+:root[data-theme='contrast'] .table thead th {
+  border-bottom: 3px solid var(--border);
 }
 
 .advisories {

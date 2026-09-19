@@ -7,6 +7,8 @@ const H = 330
 const M = { top: 26, right: 74, bottom: 38, left: 58 }
 const PLOT_W = W - M.left - M.right
 const PLOT_H = H - M.top - M.bottom
+/** 피크 위에 얹히는 두 줄 레이블(수치 + 혼잡 등급)이 차지하는 세로 공간 */
+const PEAK_LABEL_HEADROOM = 48
 
 function niceTicks(max: number, count = 4): number[] {
   const raw = max / count
@@ -32,9 +34,19 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
 
   const { ticks, x, y } = useMemo(() => {
     const values = days.flatMap((d) => [d.predicted, d.baseline ?? 0])
-    const max = Math.max(...values) * 1.12
-    const ticks = niceTicks(max)
-    const yMax = ticks[ticks.length - 1]
+    const dataMax = Math.max(...values)
+
+    // 피크 위에는 "168,024명"과 "위험 111%" 두 줄이 얹힌다.
+    // 축 최댓값을 데이터에 딱 맞추면 그 두 줄이 차트 천장에 머리를 박는다.
+    //
+    // 눈금을 한 칸 통째로 더 올리는 방식은 쓰지 않는다. 눈금 간격이 큰 데이터에서는
+    // 축이 1.5배로 뛰어 곡선이 아래쪽에 납작하게 눌려 버린다.
+    // 대신 축 상한만 레이블 자리만큼 들어올리고, 눈금은 그 아래까지만 그린다.
+    const needed = dataMax / (1 - PEAK_LABEL_HEADROOM / PLOT_H)
+    const nice = niceTicks(dataMax * 1.08)
+    const yMax = Math.max(nice[nice.length - 1], needed)
+    const ticks = nice.filter((t) => t <= yMax)
+
     return {
       yMax,
       ticks,
@@ -371,11 +383,11 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
           <table className="table">
             <thead>
               <tr>
-                <th>날짜</th>
-                <th>요일</th>
-                <th>미리페스타</th>
-                <th>공사 기준선</th>
-                <th>혼잡 지수</th>
+                <th scope="col">날짜</th>
+                <th scope="col">요일</th>
+                <th scope="col">미리페스타</th>
+                <th scope="col">공사 기준선</th>
+                <th scope="col">혼잡 지수</th>
               </tr>
             </thead>
             <tbody>
