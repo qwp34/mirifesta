@@ -99,9 +99,10 @@ export function ActionReport({ report }: { report: Report }) {
             </tbody>
           </table>
           <p className="method">
-            방문객 1,000명당 안전요원 3명의 행사 안전관리 실무 기준을, 평상시 방문 인구를 제외한{' '}
-            <strong>축제 순증분</strong>에 적용했습니다. 평상시 수요는 기존 행정 인력이 이미
-            감당하고 있기 때문입니다.
+            평소 방문 인구를 제외한 <strong>축제로 인한 추가 방문객</strong>에만 배치 기준을
+            적용했습니다. 평소 수요는 기존 행정 인력이 이미 감당하고 있기 때문입니다. 배치 비율은
+            법정 기준이 아니라 조정 가능한 제안값이며, 근거는 하단 <strong>산출 근거</strong>에
+            정리했습니다.
           </p>
         </div>
       </div>

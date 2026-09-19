@@ -9,8 +9,16 @@ import { addDays, formatKorean, formatKoreanFull, isWeekend } from './date'
    이 모듈은 총액을 만들어내지 않고 **배분**과 **일자별 배치**를 계산한다.
    ──────────────────────────────────────────────────────────── */
 
-/** 안전요원 배치 기준: 방문객 1,000명당 3명 (지자체 행사 안전관리 실무 관행 근사) */
-const STAFF_PER_1000 = 3
+/**
+ * 안전요원 배치 기준 (방문객 1,000명당 명수)의 기본값.
+ *
+ * 법령이 정한 일률적 배치 비율은 존재하지 않는다. 「재난 및 안전관리 기본법 시행령」
+ * 제73조의9는 순간 최대 관람객 1천명 이상인 지역축제에 안전관리계획 수립 의무를 지울 뿐,
+ * 인력 수는 축제의 형태·장소·위험요소에 따라 개별 산정하도록 하고 있다.
+ * 따라서 이 값은 법정 기준이 아니라 서비스가 제시하는 초기값이며,
+ * 실무자가 소속 지자체의 기준으로 바꿀 수 있어야 한다. 화면에서 조정 가능하게 둔 이유다.
+ */
+export const DEFAULT_STAFF_PER_1000 = 3
 
 export type AdvisoryLevel = 'critical' | 'serious' | 'warning' | 'good'
 
@@ -69,6 +77,7 @@ export function buildReport(
   forecast: Forecast,
   series: VisitorSeries,
   totalBudget: number,
+  staffPer1000: number = DEFAULT_STAFF_PER_1000,
 ): ActionReport {
   const festivalDays = forecast.days.filter((d) => d.isFestival)
   // 배치는 시군구 전체 방문자가 아니라 "축제에 기인한 순증분"을 기준으로 잡는다.
@@ -79,7 +88,7 @@ export function buildReport(
     d: d.d,
     attributable: d.attributable,
     share: d.attributable / total,
-    staff: Math.max(4, Math.ceil((d.attributable / 1000) * STAFF_PER_1000)),
+    staff: Math.max(4, Math.ceil((d.attributable / 1000) * staffPer1000)),
     level: d.level,
   }))
 
@@ -233,7 +242,7 @@ export function buildBrief(forecast: Forecast, report: ActionReport): Brief {
     kind: 'risk',
     text:
       `${formatKoreanFull(peak.d)} 방문객 ${peak.predicted.toLocaleString('ko-KR')}명으로 최대치를 찍습니다. ` +
-      `과거 2년 최대 부하(일 ${forecast.capacity.toLocaleString('ko-KR')}명)의 ${peak.congestion}% 수준이며, ` +
+      `과거 최대 수용 실적(일 ${forecast.capacity.toLocaleString('ko-KR')}명)의 ${peak.congestion}% 수준이며, ` +
       (critCount > 0
         ? `축제 기간 중 ${critCount}일이 한계를 넘어섭니다.`
         : '한계를 넘는 날은 없습니다.'),

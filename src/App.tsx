@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { DataBundle, Forecast } from './types'
 import { buildForecast, isUpliftDetected } from './lib/forecast'
-import { buildReport, buildBrief } from './lib/report'
+import { buildReport, buildBrief, DEFAULT_STAFF_PER_1000 } from './lib/report'
 import { BriefPanel } from './components/BriefPanel'
+import { SourcesPanel } from './components/SourcesPanel'
 import { analyzeTrend } from './lib/trends'
 import { TrendPanel } from './components/TrendPanel'
 import { formatKoreanFull } from './lib/date'
@@ -19,6 +20,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState('')
   const [budgetEok, setBudgetEok] = useState(DEFAULT_BUDGET / 100_000_000)
+  const [staffPer1000, setStaffPer1000] = useState(DEFAULT_STAFF_PER_1000)
   const [theme, setTheme] = useState<'auto' | 'light' | 'dark'>('auto')
 
   useEffect(() => {
@@ -68,8 +70,8 @@ export default function App() {
 
   const report = useMemo(() => {
     if (!forecast || !series) return null
-    return buildReport(forecast, series, budgetEok * 100_000_000)
-  }, [forecast, series, budgetEok])
+    return buildReport(forecast, series, budgetEok * 100_000_000, staffPer1000)
+  }, [forecast, series, budgetEok, staffPer1000])
 
   if (error) {
     return (
@@ -178,7 +180,8 @@ export default function App() {
                   <h2 className="card__title">일별 방문객 예측</h2>
                   <p className="card__sub">
                     공사가 제공하는 집중률 예측은 요일 주기만 반영해 축제 기간에도 거의 평탄합니다.
-                    미리페스타는 여기에 과거 동일 축제의 증폭 실적을 얹어 보정합니다.
+                    미리페스타는 같은 축제가 예년에 실제로 방문을 얼마나 늘렸는지를 반영해
+                    보정합니다.
                   </p>
                 </div>
                 <div className="card__body">
@@ -292,17 +295,34 @@ export default function App() {
                         예측치를 실무 의사결정 단위로 옮깁니다.
                       </p>
                     </div>
-                    <label className="budget-input">
-                      확정 예산
-                      <input
-                        type="number"
-                        min={0.1}
-                        step={0.1}
-                        value={budgetEok}
-                        onChange={(e) => setBudgetEok(Math.max(0.1, Number(e.target.value) || 0.1))}
-                      />
-                      억 원
-                    </label>
+                    <div className="input-row">
+                      <label className="budget-input">
+                        확정 예산
+                        <input
+                          type="number"
+                          min={0.1}
+                          step={0.1}
+                          value={budgetEok}
+                          onChange={(e) =>
+                            setBudgetEok(Math.max(0.1, Number(e.target.value) || 0.1))
+                          }
+                        />
+                        억 원
+                      </label>
+                      <label className="budget-input">
+                        안전요원 1,000명당
+                        <input
+                          type="number"
+                          min={0.5}
+                          step={0.5}
+                          value={staffPer1000}
+                          onChange={(e) =>
+                            setStaffPer1000(Math.max(0.5, Number(e.target.value) || 0.5))
+                          }
+                        />
+                        명
+                      </label>
+                    </div>
                   </div>
                 </div>
                 <div className="card__body">
@@ -311,19 +331,20 @@ export default function App() {
               </section>
 
               <section className="card">
-                <div className="card__body">
-                  <p className="subhead">데이터 출처</p>
-                  <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>
-                    한국관광공사 OpenAPI — 국문 관광정보 서비스(<code>searchFestival2</code>),
-                    관광 빅데이터 정보 서비스(<code>locgoRegnVisitrDDList</code>),
-                    관광지 집중률 방문자 추이 예측 정보 서비스(<code>tatsCnctrRateList</code>).
-                    {bundle.source === 'mock' && (
-                      <strong style={{ color: 'var(--critical)' }}>
-                        {' '}
-                        현재 화면은 개발용 합성 데이터로 동작 중입니다.
-                      </strong>
-                    )}
+                <div className="card__head">
+                  <h2 className="card__title">산출 근거</h2>
+                  <p className="card__sub">
+                    화면의 모든 수치가 어디서 왔는지 밝힙니다. 법령이 정한 기준과 본 서비스가
+                    제안하는 기준을 구분해 표기했습니다.
                   </p>
+                </div>
+                <div className="card__body">
+                  <SourcesPanel />
+                  {bundle.source === 'mock' && (
+                    <p className="method" style={{ color: 'var(--critical)' }}>
+                      <strong>현재 화면은 개발용 합성 데이터로 동작 중입니다.</strong>
+                    </p>
+                  )}
                 </div>
               </section>
             </>
