@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { DataBundle, VisitorSeries } from './types'
+import type { Backtest, DataBundle, VisitorSeries } from './types'
 import { buildForecast, isUpliftDetected } from './lib/forecast'
 import type { Brief } from './lib/report'
 import { buildReport, buildBrief, briefLevel, DEFAULT_STAFF_PER_1000 } from './lib/report'
@@ -17,6 +17,7 @@ import { ForecastChart } from './components/ForecastChart'
 import { CongestionCalendar } from './components/CongestionCalendar'
 import { ActionReport } from './components/ActionReport'
 import { DashboardSkeleton, EmptyState } from './components/Placeholders'
+import { AccuracyPanel } from './components/AccuracyPanel'
 
 const DEFAULT_BUDGET = 300_000_000
 
@@ -36,6 +37,8 @@ export default function App() {
   const [seriesCache, setSeriesCache] = useState<Record<string, VisitorSeries>>({})
   const [loadingCd, setLoadingCd] = useState<string | null>(null)
   const [seriesError, setSeriesError] = useState<string | null>(null)
+  // 예측 정확도 검증 결과. 작아서(수 KB) 첫 로딩에 같이 받는다. 없으면 패널만 빠진다.
+  const [backtest, setBacktest] = useState<Backtest | null>(null)
 
   // 빈 문자열·NaN 은 0 으로 떨어뜨려 아래 계산이 NaN 으로 번지지 않게 한다
   const toNumber = (v: string) => {
@@ -63,6 +66,11 @@ export default function App() {
         if (b.visitors && Object.keys(b.visitors).length) setSeriesCache(b.visitors)
       })
       .catch((e: Error) => setError(e.message))
+
+    fetch(`${import.meta.env.BASE_URL}data/backtest.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: Backtest | null) => setBacktest(b))
+      .catch(() => setBacktest(null))
   }, [])
 
   useEffect(() => {
@@ -281,6 +289,7 @@ export default function App() {
                 ...(trend ? [{ id: 'trend', label: '검색 관심도' }] : []),
                 { id: 'congestion', label: '일자별 혼잡도' },
                 { id: 'budget', label: '예산 · 인프라 배분' },
+                ...(backtest ? [{ id: 'accuracy', label: '예측 정확도 검증' }] : []),
                 { id: 'sources', label: '산출 근거' },
               ]}
             />
@@ -593,6 +602,23 @@ export default function App() {
                   <ActionReport report={report} />
                 </div>
               </section>
+
+              {backtest && (
+                <section className="card" id="accuracy">
+                  <div className="card__head">
+                    <div className="card__head-row">
+                      <h2 className="card__title">예측 정확도 검증</h2>
+                    </div>
+                    <p className="card__sub">
+                      과거 축제를 가려놓고 예측한 뒤 실측과 대조한 결과입니다. 맞은 정도와 틀린
+                      방향을 함께 적습니다.
+                    </p>
+                  </div>
+                  <div className="card__body">
+                    <AccuracyPanel backtest={backtest} festivalTitle={selected?.title} />
+                  </div>
+                </section>
+              )}
 
               <section className="card" id="sources">
                 <div className="card__head">

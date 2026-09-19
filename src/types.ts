@@ -133,3 +133,31 @@ export interface Forecast {
   /** 지금 쓰고 있는 수용 한계의 출처 */
   capacitySource: 'estimated' | 'manual'
 }
+
+/** 백테스트 한 건 — scripts/backtest.ts 가 생성 */
+export interface BacktestRow {
+  festival: string
+  signguNm: string
+  year: number
+  days: number
+  actualPeak: number
+  predPeak: number
+  peakErrPct: number
+  mapeModel: number
+  mapeFlat: number
+  mapeLastYear: number | null
+  mapeRidge: number
+  upliftUsed: number
+  sample: number
+}
+
+export interface Backtest {
+  generatedAt: string
+  method: string
+  festivals: number
+  mapeModel: number
+  mapeFlat: number
+  mapeDecomposition: number
+  mapeLastYear: number | null
+  rows: BacktestRow[]
+}

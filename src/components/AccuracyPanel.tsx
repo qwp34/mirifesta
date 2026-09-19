@@ -1,0 +1,121 @@
+import type { Backtest, BacktestRow } from '../types'
+
+/**
+ * 예측 정확도 검증 패널.
+ *
+ * 이 서비스에서 가장 대답하기 어려운 질문은 "그래서 맞긴 하냐"다.
+ * 정확도를 자랑하려고 두는 패널이 아니라, 틀리는 방향과 크기를 밝혀 두려고 두는 패널이다.
+ * 담당자가 "이 모델은 이 축제의 피크를 낮게 잡는다"를 알고 보면,
+ * 같은 숫자라도 안전하게 쓸 수 있다.
+ */
+
+function pct(v: number | null | undefined, digits = 1): string {
+  return v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(digits)}%`
+}
+
+function BiasNote({ row }: { row: BacktestRow }) {
+  const under = row.peakErrPct < 0
+  const size = Math.abs(row.peakErrPct)
+  if (size < 10) {
+    return (
+      <p className="accuracy__bias accuracy__bias--ok">
+        과거 검증에서 이 축제의 피크 오차는 <strong>{pct(row.peakErrPct, 0)}</strong>로 작았습니다.
+        표시된 혼잡도를 그대로 읽어도 무방합니다.
+      </p>
+    )
+  }
+  return (
+    <p className={`accuracy__bias accuracy__bias--${under ? 'under' : 'over'}`}>
+      과거 검증에서 이 모델은 {row.year}년 {row.festival}의 피크를{' '}
+      <strong>
+        {pct(size, 0)} {under ? '낮게' : '높게'}
+      </strong>{' '}
+      잡았습니다.{' '}
+      {under
+        ? '화면의 혼잡도보다 실제가 더 붐빌 수 있으므로, 인력·주차 계획에 여유를 두십시오.'
+        : '화면의 혼잡도가 실제보다 높게 나올 수 있으므로, 과잉 배치가 되지 않도록 검토하십시오.'}
+    </p>
+  )
+}
+
+export function AccuracyPanel({
+  backtest,
+  festivalTitle,
+}: {
+  backtest: Backtest
+  festivalTitle?: string
+}) {
+  const mine = backtest.rows.find((r) => r.festival === festivalTitle)
+  const rows = [...backtest.rows].sort((a, b) => a.mapeModel - b.mapeModel)
+
+  return (
+    <div>
+      {mine && <BiasNote row={mine} />}
+
+      <div className="accuracy__scores">
+        <div className="accuracy__score accuracy__score--main">
+          <span className="accuracy__label">미리페스타</span>
+          <strong>{pct(backtest.mapeModel)}</strong>
+          <span className="accuracy__sub">일별 평균 오차</span>
+        </div>
+        <div className="accuracy__score">
+          <span className="accuracy__label">축제 효과 미반영</span>
+          <strong>{pct(backtest.mapeFlat)}</strong>
+          <span className="accuracy__sub">평소 수요만 사용</span>
+        </div>
+        <div className="accuracy__score">
+          <span className="accuracy__label">작년만큼 어림</span>
+          <strong>{pct(backtest.mapeLastYear)}</strong>
+          <span className="accuracy__sub">전년 실측 그대로</span>
+        </div>
+      </div>
+
+      <div style={{ maxHeight: 320, overflowY: 'auto', marginTop: 18 }}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">축제</th>
+              <th scope="col">검증 연도</th>
+              <th scope="col">미리페스타</th>
+              <th scope="col">평소 수요</th>
+              <th scope="col">작년 어림</th>
+              <th scope="col">피크 오차</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.festival}-${r.year}`} aria-current={r.festival === festivalTitle}>
+                <td>{r.festival}</td>
+                <td>{r.year}</td>
+                <td>
+                  <strong>{pct(r.mapeModel)}</strong>
+                </td>
+                <td>{pct(r.mapeFlat)}</td>
+                <td>{pct(r.mapeLastYear)}</td>
+                <td>
+                  {r.peakErrPct > 0 ? '+' : ''}
+                  {pct(r.peakErrPct, 0)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <ul className="method method__list">
+        <li>
+          검증 방법 — 축제 <strong>개막 전일</strong>에서 데이터를 잘라내고, 화면과 동일한 모델로
+          그 축제를 예측한 뒤 실측과 대조 (미래 데이터 미사용)
+        </li>
+        <li>평균 오차 — 일별 예측의 평균 절대 백분율 오차(MAPE). 낮을수록 정확</li>
+        <li>
+          피크 오차 — 가장 붐빈 날의 예측 대비 실측. <strong>음수는 과소예측</strong>
+        </li>
+        <li>
+          한계 — 보유 방문자 데이터가 3년치라 축제별 과거 개최분이 1~2회입니다. 축제 증폭 배수의
+          표본이 얇아 참고치로 읽어야 합니다
+        </li>
+      </ul>
+    </div>
+  )
+}
