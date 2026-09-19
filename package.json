@@ -13,7 +13,9 @@
     "mock:data": "node scripts/make-mock-data.mjs",
     "summarize": "tsx scripts/summarize.ts",
     "backtest": "tsx scripts/backtest.ts",
-    "tune": "tsx scripts/tune.ts"
+    "tune": "tsx scripts/tune.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "stress": "node scripts/stress-fixture.mjs && tsx scripts/stress.ts"
   },
   "dependencies": {
     "react": "^18.3.1",

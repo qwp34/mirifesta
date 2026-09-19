@@ -2116,3 +2116,24 @@ body {
   background: var(--surface-sunken);
   font-weight: 600;
 }
+
+/* 요약 미계산 안내 — 조용히 비어 있으면 원인을 찾을 수 없다 */
+.picker__notice {
+  margin: 8px 0 0;
+  padding: 9px 11px;
+  border: 1px solid var(--warning);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--serious-wash);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.picker__notice code {
+  font-size: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 0 4px;
+}

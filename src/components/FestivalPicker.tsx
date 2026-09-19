@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Festival, FestivalSummary } from '../types'
-import { formatKorean } from '../lib/date'
-import { UPLIFT_DETECTION_THRESHOLD } from '../lib/forecast'
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Festival, FestivalSummary } from "../types";
+import { formatKorean } from "../lib/date";
+import { UPLIFT_DETECTION_THRESHOLD } from "../lib/forecast";
 
 interface Props {
-  festivals: Festival[]
+  festivals: Festival[];
   /**
    * 축제별 사전 계산 요약.
    * 원자료는 선택한 시군구만 받아오므로, 목록 정렬·표시는 이 값에 의존한다.
    */
-  summary: Record<string, FestivalSummary>
-  selectedId: string
-  onSelect: (id: string) => void
+  summary: Record<string, FestivalSummary>;
+  selectedId: string;
+  onSelect: (id: string) => void;
 }
 
 /**
@@ -21,52 +21,64 @@ interface Props {
  * 평소에는 선택한 축제만 보여주고, 바꿀 때만 펼친다. 펼치면 증폭이 큰 순으로 정렬된
  * 전체 목록이 그대로 나오므로 "어느 축제가 급한가"를 비교하는 용도로도 여전히 쓸 수 있다.
  */
-export function FestivalPicker({ festivals, summary, selectedId, onSelect }: Props) {
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const searchRef = useRef<HTMLInputElement>(null)
+export function FestivalPicker({
+  festivals,
+  summary,
+  selectedId,
+  onSelect,
+}: Props) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const selected = festivals.find((f) => f.id === selectedId)
-  const selectedForecast = selectedId ? summary[selectedId] : undefined
+  // summary 자체가 비어 있으면 '데이터가 없는 것'이 아니라 '아직 계산하지 않은 것'이다.
+  // 둘을 같은 문구로 말하면, 요약 단계를 빠뜨린 담당자가 데이터를 의심하게 된다.
+  const summaryReady = Object.keys(summary).length > 0;
+  const selected = festivals.find((f) => f.id === selectedId);
+  const selectedForecast = selectedId ? summary[selectedId] : undefined;
 
   const filtered = useMemo(() => {
-    const q = query.trim()
+    const q = query.trim();
     const base = q
       ? festivals.filter(
-          (f) => f.title.includes(q) || f.signguNm.includes(q) || f.addr.includes(q),
+          (f) =>
+            f.title.includes(q) || f.signguNm.includes(q) || f.addr.includes(q),
         )
-      : festivals
+      : festivals;
     return [...base].sort(
-      (a, b) => (summary[b.id]?.upliftVisitors ?? -1) - (summary[a.id]?.upliftVisitors ?? -1),
-    )
-  }, [festivals, query, summary])
+      (a, b) =>
+        (summary[b.id]?.upliftVisitors ?? -1) -
+        (summary[a.id]?.upliftVisitors ?? -1),
+    );
+  }, [festivals, query, summary]);
 
   // 펼치면 바로 검색할 수 있게 포커스를 옮긴다
   useEffect(() => {
-    if (open) searchRef.current?.focus()
-    else setQuery('')
-  }, [open])
+    if (open) searchRef.current?.focus();
+    else setQuery("");
+  }, [open]);
 
   function pick(id: string) {
-    onSelect(id)
-    setOpen(false)
+    onSelect(id);
+    setOpen(false);
   }
 
   function summaryOf(id: string): string {
-    const s = summary[id]
-    if (!s) return '데이터 없음'
+    if (!summaryReady) return "";
+    const s = summary[id];
+    if (!s) return "방문자 데이터 부족";
     return s.upliftFactor >= UPLIFT_DETECTION_THRESHOLD
-      ? `평소 대비 ${s.upliftFactor.toFixed(2)}배 · 추가 ${s.upliftVisitors.toLocaleString('ko-KR')}명`
-      : '추가 유입 미확인'
+      ? `평소 대비 ${s.upliftFactor.toFixed(2)}배 · 추가 ${s.upliftVisitors.toLocaleString("ko-KR")}명`
+      : "추가 유입 미확인";
   }
 
   return (
     <section
       className="card picker"
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && open) {
-          e.stopPropagation()
-          setOpen(false)
+        if (e.key === "Escape" && open) {
+          e.stopPropagation();
+          setOpen(false);
         }
       }}
     >
@@ -81,18 +93,22 @@ export function FestivalPicker({ festivals, summary, selectedId, onSelect }: Pro
           aria-controls="festival-list"
         >
           <span className="picker__current-main">
-            <span className="picker__current-name">{selected?.title ?? '축제를 선택하세요'}</span>
+            <span className="picker__current-name">
+              {selected?.title ?? "축제를 선택하세요"}
+            </span>
             {selected && (
               <span className="picker__meta">
-                {selected.signguNm} · {formatKorean(selected.start)}~{formatKorean(selected.end)}
+                {selected.signguNm} · {formatKorean(selected.start)}~
+                {formatKorean(selected.end)}
               </span>
             )}
-            {selectedId && (
+            {selectedId && summaryOf(selectedId) !== "" && (
               <span
                 className={`picker__uplift${
-                  selectedForecast && selectedForecast.upliftFactor >= UPLIFT_DETECTION_THRESHOLD
-                    ? ''
-                    : ' picker__uplift--none'
+                  selectedForecast &&
+                  selectedForecast.upliftFactor >= UPLIFT_DETECTION_THRESHOLD
+                    ? ""
+                    : " picker__uplift--none"
                 }`}
               >
                 {summaryOf(selectedId)}
@@ -100,12 +116,18 @@ export function FestivalPicker({ festivals, summary, selectedId, onSelect }: Pro
             )}
           </span>
           <svg
-            className={`picker__chevron${open ? ' picker__chevron--open' : ''}`}
+            className={`picker__chevron${open ? " picker__chevron--open" : ""}`}
             viewBox="0 0 20 20"
             fill="none"
             aria-hidden="true"
           >
-            <path d="M5.5 8l4.5 4.5L14.5 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M5.5 8l4.5 4.5L14.5 8"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </button>
 
@@ -127,36 +149,49 @@ export function FestivalPicker({ festivals, summary, selectedId, onSelect }: Pro
             {filtered.length === 0 ? (
               <p className="picker__empty">검색 결과가 없습니다.</p>
             ) : (
-              <ul className="picker__list">
-                {filtered.map((f) => {
-                  const s = summary[f.id]
-                  const detected = s != null && s.upliftFactor >= UPLIFT_DETECTION_THRESHOLD
-                  return (
-                    <li key={f.id}>
-                      <button
-                        type="button"
-                        className="picker__item"
-                        aria-current={f.id === selectedId}
-                        onClick={() => pick(f.id)}
-                      >
-                        <span className="picker__name">{f.title}</span>
-                        <span className="picker__meta">
-                          {f.signguNm} · {formatKorean(f.start)}~{formatKorean(f.end)}
-                        </span>
-                        <span
-                          className={`picker__uplift${detected ? '' : ' picker__uplift--none'}`}
+              <>
+                {!summaryReady && (
+                  <p className="picker__notice">
+                    축제별 증폭 요약이 아직 계산되지 않았습니다. 목록 정렬과
+                    증폭 표시를 보려면 <code>npm run summarize</code> 를
+                    실행하십시오.
+                  </p>
+                )}
+                <ul className="picker__list">
+                  {filtered.map((f) => {
+                    const s = summary[f.id];
+                    const detected =
+                      s != null && s.upliftFactor >= UPLIFT_DETECTION_THRESHOLD;
+                    return (
+                      <li key={f.id}>
+                        <button
+                          type="button"
+                          className="picker__item"
+                          aria-current={f.id === selectedId}
+                          onClick={() => pick(f.id)}
                         >
-                          {summaryOf(f.id)}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
+                          <span className="picker__name">{f.title}</span>
+                          <span className="picker__meta">
+                            {f.signguNm} · {formatKorean(f.start)}~
+                            {formatKorean(f.end)}
+                          </span>
+                          {summaryOf(f.id) !== "" && (
+                            <span
+                              className={`picker__uplift${detected ? "" : " picker__uplift--none"}`}
+                            >
+                              {summaryOf(f.id)}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             )}
           </div>
         )}
       </div>
     </section>
-  )
+  );
 }
