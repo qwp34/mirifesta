@@ -218,8 +218,14 @@ export function buildReport(
  */
 /** 브리핑 패널의 색 등급 — 사전 생성 브리핑에도 같은 기준을 적용한다 */
 export function briefLevel(forecast: Forecast): AdvisoryLevel {
-  const l = forecast.peak.level
-  return l === 'critical' ? 'critical' : l === 'high' ? 'serious' : l === 'normal' ? 'warning' : 'good'
+  // 혼잡도 등급(levelOf)의 'high' 구간은 90~110% 라 수용 한계 100% 를 걸치고 있다.
+  // 브리핑에서는 '넘었는가'가 곧 경고의 근거이므로 100% 에서 한 번 더 자른다.
+  // 97% 짜리 축제에 '위험'을 달면, 정작 111% 축제의 경고와 구분되지 않는다.
+  const c = forecast.peak.congestion
+  if (c >= 110) return 'critical'
+  if (c > 100) return 'serious'
+  if (c >= 70) return 'warning'
+  return 'good'
 }
 
 export function buildBrief(forecast: Forecast, report: ActionReport): Brief {
@@ -237,16 +243,25 @@ export function buildBrief(forecast: Forecast, report: ActionReport): Brief {
           ? '기존 운영 규모로 대응 가능한 수준입니다'
           : '여유 있는 수요 — 집객 강화를 검토할 수 있습니다'
 
-  // ① 위험
+  // ① 현황 — 한계를 넘는 축제만 '위험'으로 말한다.
+  //    여유 있는 축제에까지 경고 문장을 쓰면, 정작 넘치는 축제의 경고가 묻힌다.
   const critCount = report.staffDays.filter((s) => s.level === 'critical').length
+  // 셋으로 가른다. 97%와 58%를 같은 말로 요약하면 브리핑이 아무것도 알리지 않는다.
+  const overCapacity = critCount > 0 || peak.congestion > 100
+  const nearCapacity = !overCapacity && peak.congestion >= 70
+  const withinCapacity = !overCapacity && !nearCapacity
   lines.push({
     kind: 'risk',
     text:
       `${formatKoreanFull(peak.d)} 방문객 ${peak.predicted.toLocaleString('ko-KR')}명으로 최대치를 찍습니다. ` +
       `과거 최대 수용 실적(일 ${forecast.capacity.toLocaleString('ko-KR')}명)의 ${peak.congestion}% 수준이며, ` +
-      (critCount > 0
-        ? `축제 기간 중 ${critCount}일이 한계를 넘어섭니다.`
-        : '한계를 넘는 날은 없습니다.'),
+      (overCapacity
+        ? critCount > 0
+          ? `축제 기간 중 ${critCount}일이 한계를 넘어섭니다.`
+          : '한계를 넘어섭니다.'
+        : nearCapacity
+          ? `한계까지 여유는 ${100 - peak.congestion}%p입니다.`
+          : '기간 중 한계를 넘는 날은 없어 수용 범위 안에서 운영할 수 있습니다.'),
   })
 
   // ② 조치
@@ -262,16 +277,25 @@ export function buildBrief(forecast: Forecast, report: ActionReport): Brief {
         : ''),
   })
 
-  // ③ 권고 — 위험 줄에서 이미 다룬 혼잡 경고는 빼고, 새로운 정보를 주는 것을 고른다
-  const fresh =
-    report.advisories.find((a) => a.level === 'warning') ??
-    report.advisories.find((a) => a.level === 'serious') ??
-    report.advisories.find((a) => a.level === 'good')
+  // ③ 권고 — 위험 줄에서 이미 다룬 혼잡 경고는 빼고, 새로운 정보를 주는 것을 고른다.
+  //    수용 여력이 있는 축제에는 '분산 유도'를 권하지 않는다. 분산은 넘칠 때 쓰는 카드이고,
+  //    여유 있는 축제에서는 오히려 집객을 줄여 예산만 낭비시킨다.
+  const fresh = withinCapacity
+    ? report.advisories.find((a) => !a.title.includes('쏠림') && a.level !== 'critical')
+    : (report.advisories.find((a) => a.level === 'warning') ??
+      report.advisories.find((a) => a.level === 'serious') ??
+      report.advisories.find((a) => a.level === 'good'))
   lines.push({
     kind: 'advice',
     text: fresh
       ? `${fresh.title} — ${fresh.body}`
-      : '이 밖에 특이 리스크는 관측되지 않았습니다. 계획대로 운영하되 개막 직전 방문 추이를 재확인하십시오.',
+      : withinCapacity
+        ? `예상 수요가 과거 최대 수용 실적의 ${peak.congestion}% 수준으로 인프라가 감당 가능한 범위입니다. ` +
+          `통상적인 주말 인파에 대비한 기본 인력만 배치하고, 집객 홍보는 계획대로 유지하십시오.`
+        : nearCapacity
+          ? `아직 한계를 넘지는 않지만 여유가 ${100 - peak.congestion}%p에 불과합니다. ` +
+            `피크 시간대 우회 동선과 주차·셔틀 연계를 미리 점검해 두십시오.`
+          : '이 밖에 특이 리스크는 관측되지 않았습니다. 계획대로 운영하되 개막 직전 방문 추이를 재확인하십시오.',
   })
 
   return { verdict, level, lines, generated: false }

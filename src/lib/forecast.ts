@@ -233,9 +233,13 @@ function periodWeights(days: string[], start: string, end: string): number[] {
 }
 
 function levelOf(congestion: number): CongestionLevel {
+  // 100% = 이 지역이 과거 2년간 실제로 감당해 본 최대 방문 규모.
+  // 경계를 110 에 두면 106% 인 날이 '주의'로 표시되면서,
+  // "기간 중 1일 한계 초과"라고 쓴 브리핑과 달력이 서로 어긋난다.
+  // 넘었는가 아닌가가 곧 경고의 근거이므로 100 에서 자른다.
   if (congestion < 70) return 'low'
   if (congestion < 90) return 'normal'
-  if (congestion < 110) return 'high'
+  if (congestion <= 100) return 'high'
   return 'critical'
 }
 
@@ -280,7 +284,9 @@ export function buildForecast(
     const rate = rateByDate.get(d)
     const baseline = rate != null ? Math.round(model.level * (rate / rateMean)) : null
 
-    const congestion = (predicted / capacity) * 100
+    // 화면에 쓰는 값과 등급을 정하는 값은 반드시 같아야 한다.
+    // 100.4 를 그대로 등급에 넣으면 화면에는 "100%"라고 쓰고 칩은 '위험'이 붙는다.
+    const congestion = Math.round((predicted / capacity) * 100)
     return {
       d,
       dow: dayOfWeek(d),
@@ -288,7 +294,7 @@ export function buildForecast(
       predicted: Math.round(predicted),
       attributable: Math.max(0, Math.round(predicted - expected)),
       isFestival,
-      congestion: Math.round(congestion),
+      congestion,
       level: levelOf(congestion),
     }
   })

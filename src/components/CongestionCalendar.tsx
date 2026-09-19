@@ -1,5 +1,6 @@
 import type { CongestionLevel, ForecastDay } from '../types'
 import { DOW_LABEL } from '../lib/date'
+import { manCount } from '../lib/format'
 
 const LEVEL_LABEL: Record<CongestionLevel, string> = {
   low: '여유',
@@ -39,15 +40,24 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
               <span className="calendar__day">
                 {Number(cell.d.slice(4, 6))}/{Number(cell.d.slice(6, 8))}
               </span>
-              <span className="calendar__value">{cell.congestion}</span>
-              <span className="calendar__level">{LEVEL_LABEL[cell.level]}</span>
+              {/* 칩은 색과 글자를 함께 쓴다. 색만으로 뜻을 전하면 색각 이상 사용자가 읽지 못한다. */}
+              <span className="calendar__chip">{LEVEL_LABEL[cell.level]}</span>
+              {/* 실무자가 먼저 찾는 숫자는 '몇 명 오는가'다. */}
+              <span className="calendar__value">
+                {manCount(cell.predicted)}
+                <span className="calendar__unit"> 명</span>
+              </span>
+              {/* 혼잡도는 버리지 않는다. 칩의 색을 정한 근거이자
+                  '수용 한계 대비 어디쯤인가'를 말하는 유일한 수치다. */}
+              <span className="calendar__ratio">한계 대비 {cell.congestion}%</span>
             </div>
           ),
         )}
       </div>
       <p className="method">
-        숫자는 <strong>혼잡도</strong>입니다. 과거 2년간 이 지역이 실제로 감당해 본 최대
-        방문 규모(상위 1%)를 100으로 두고, 예측 방문객이 그 수준의 몇 %인지를 나타냅니다. 100을
+        칸의 큰 숫자는 <strong>그날 예상 방문객</strong>이고, 아래 백분율은{' '}
+        <strong>혼잡도</strong>입니다. 과거 2년간 이 지역이 실제로 감당해 본 최대 방문
+        규모(상위 1%)를 100으로 두고, 예측 방문객이 그 수준의 몇 %인지를 나타냅니다. 100을
         넘으면 겪어본 적 없는 규모라는 뜻입니다. 옅게 표시된 날은 축제 기간 밖입니다.
       </p>
     </>
