@@ -1,0 +1,364 @@
+import { useMemo, useRef, useState } from 'react'
+import type { Forecast } from '../types'
+import { DOW_LABEL, formatKoreanFull } from '../lib/date'
+
+const W = 900
+const H = 330
+const M = { top: 26, right: 74, bottom: 38, left: 58 }
+const PLOT_W = W - M.left - M.right
+const PLOT_H = H - M.top - M.bottom
+
+function niceTicks(max: number, count = 4): number[] {
+  const raw = max / count
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)))
+  const norm = raw / mag
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag
+  const out: number[] = []
+  for (let v = 0; v <= max + step * 0.5; v += step) out.push(v)
+  return out
+}
+
+function compact(n: number): string {
+  if (n >= 10000) return `${Math.round(n / 1000)}천`
+  return n.toLocaleString('ko-KR')
+}
+
+export function ForecastChart({ forecast }: { forecast: Forecast }) {
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const [hover, setHover] = useState<number | null>(null)
+
+  const days = forecast.days
+  const n = days.length
+
+  const { ticks, x, y } = useMemo(() => {
+    const values = days.flatMap((d) => [d.predicted, d.baseline ?? 0])
+    const max = Math.max(...values) * 1.12
+    const ticks = niceTicks(max)
+    const yMax = ticks[ticks.length - 1]
+    return {
+      yMax,
+      ticks,
+      x: (i: number) => M.left + (n === 1 ? PLOT_W / 2 : (i / (n - 1)) * PLOT_W),
+      y: (v: number) => M.top + PLOT_H - (v / yMax) * PLOT_H,
+    }
+  }, [days, n])
+
+  // 축제 기간 음영
+  const festIdx = days.map((d, i) => (d.isFestival ? i : -1)).filter((i) => i >= 0)
+  const bandStart = festIdx.length ? x(festIdx[0]) : 0
+  const bandEnd = festIdx.length ? x(festIdx[festIdx.length - 1]) : 0
+
+  const predictedPath = days
+    .map((d, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(d.predicted).toFixed(1)}`)
+    .join(' ')
+
+  // 공사 기준선은 데이터가 있는 구간만 이어 그린다 (향후 30일만 제공되므로)
+  const baselineSegments = useMemo(() => {
+    const segs: string[] = []
+    let cur: string[] = []
+    days.forEach((d, i) => {
+      if (d.baseline == null) {
+        if (cur.length > 1) segs.push(cur.join(' '))
+        cur = []
+        return
+      }
+      cur.push(`${cur.length === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(d.baseline).toFixed(1)}`)
+    })
+    if (cur.length > 1) segs.push(cur.join(' '))
+    return segs
+  }, [days, x, y])
+
+  const lastBaselineIdx = days.reduce((acc, d, i) => (d.baseline != null ? i : acc), -1)
+  const peakIdx = days.reduce((acc, d, i) => (d.predicted > days[acc].predicted ? i : acc), 0)
+
+  // x축 레이블은 5일 간격 + 축제 시작/종료
+  const labelIdx = new Set<number>()
+  for (let i = 0; i < n; i += 5) labelIdx.add(i)
+  if (festIdx.length) {
+    labelIdx.add(festIdx[0])
+    labelIdx.add(festIdx[festIdx.length - 1])
+  }
+  labelIdx.add(n - 1)
+
+  function handleMove(e: React.MouseEvent<SVGRectElement>) {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const ratio = (e.clientX - rect.left) / rect.width
+    const i = Math.round(ratio * (n - 1))
+    setHover(Math.max(0, Math.min(n - 1, i)))
+  }
+
+  const hovered = hover != null ? days[hover] : null
+
+  return (
+    <div className="chart-wrap" ref={wrapRef}>
+      <ul className="legend">
+        <li>
+          <span className="legend__swatch" style={{ background: 'var(--series-mirifesta)' }} />
+          미리페스타 예측
+        </li>
+        <li style={{ color: 'var(--series-official)' }}>
+          <span className="legend__swatch legend__swatch--dashed" />
+          <span style={{ color: 'var(--text-secondary)' }}>공사 집중률 기준선</span>
+        </li>
+      </ul>
+
+      <svg
+        className="chart"
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="xMidYMid meet"
+        role="img"
+        aria-label={`${forecast.festival.title} 일별 방문객 예측 추이`}
+      >
+        {/* 축제 기간 음영 */}
+        {festIdx.length > 0 && (
+          <>
+            <rect
+              x={bandStart}
+              y={M.top}
+              width={Math.max(2, bandEnd - bandStart)}
+              height={PLOT_H}
+              fill="var(--series-mirifesta)"
+              opacity="0.06"
+            />
+            <text
+              x={(bandStart + bandEnd) / 2}
+              y={M.top - 9}
+              textAnchor="middle"
+              fontSize="11.5"
+              fontWeight="600"
+              fill="var(--text-muted)"
+            >
+              축제 기간
+            </text>
+          </>
+        )}
+
+        {/* 그리드 */}
+        {ticks.map((t) => (
+          <g key={t}>
+            <line
+              x1={M.left}
+              x2={M.left + PLOT_W}
+              y1={y(t)}
+              y2={y(t)}
+              stroke="var(--grid)"
+              strokeWidth="1"
+            />
+            <text
+              x={M.left - 10}
+              y={y(t) + 4}
+              textAnchor="end"
+              fontSize="11"
+              fill="var(--text-muted)"
+              style={{ fontVariantNumeric: 'tabular-nums' }}
+            >
+              {compact(t)}
+            </text>
+          </g>
+        ))}
+
+        {/* 기준선(축) */}
+        <line
+          x1={M.left}
+          x2={M.left + PLOT_W}
+          y1={M.top + PLOT_H}
+          y2={M.top + PLOT_H}
+          stroke="var(--axis)"
+          strokeWidth="1"
+        />
+
+        {/* x축 레이블 */}
+        {[...labelIdx].sort((a, b) => a - b).map((i) => (
+          <text
+            key={i}
+            x={x(i)}
+            y={M.top + PLOT_H + 19}
+            textAnchor="middle"
+            fontSize="11"
+            fill="var(--text-muted)"
+          >
+            {`${Number(days[i].d.slice(4, 6))}/${Number(days[i].d.slice(6, 8))}`}
+          </text>
+        ))}
+
+        {/* 공사 기준선 */}
+        {baselineSegments.map((d, i) => (
+          <path
+            key={i}
+            d={d}
+            fill="none"
+            stroke="var(--series-official)"
+            strokeWidth="2"
+            strokeDasharray="5 4"
+            strokeLinecap="round"
+          />
+        ))}
+
+        {/* 미리페스타 예측 */}
+        <path
+          d={predictedPath}
+          fill="none"
+          stroke="var(--series-mirifesta)"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+
+        {/* 직접 레이블 */}
+        <text
+          x={x(n - 1) + 8}
+          y={y(days[n - 1].predicted) + 4}
+          fontSize="11.5"
+          fontWeight="650"
+          fill="var(--series-mirifesta)"
+        >
+          미리페스타
+        </text>
+        {lastBaselineIdx >= 0 && days[lastBaselineIdx].baseline != null && (
+          <text
+            x={x(lastBaselineIdx) + 8}
+            y={y(days[lastBaselineIdx].baseline!) + 4}
+            fontSize="11.5"
+            fontWeight="650"
+            fill="var(--series-official)"
+          >
+            공사 기준선
+          </text>
+        )}
+
+        {/* 피크 표시 */}
+        <circle
+          cx={x(peakIdx)}
+          cy={y(days[peakIdx].predicted)}
+          r="5"
+          fill="var(--series-mirifesta)"
+          stroke="var(--surface)"
+          strokeWidth="2"
+        />
+        <text
+          x={x(peakIdx)}
+          y={y(days[peakIdx].predicted) - 13}
+          textAnchor="middle"
+          fontSize="11.5"
+          fontWeight="700"
+          fill="var(--text-primary)"
+          style={{ fontVariantNumeric: 'tabular-nums' }}
+        >
+          {days[peakIdx].predicted.toLocaleString('ko-KR')}명
+        </text>
+
+        {/* 크로스헤어 */}
+        {hovered && (
+          <>
+            <line
+              x1={x(hover!)}
+              x2={x(hover!)}
+              y1={M.top}
+              y2={M.top + PLOT_H}
+              stroke="var(--axis)"
+              strokeWidth="1"
+            />
+            <circle
+              cx={x(hover!)}
+              cy={y(hovered.predicted)}
+              r="4.5"
+              fill="var(--series-mirifesta)"
+              stroke="var(--surface)"
+              strokeWidth="2"
+            />
+            {hovered.baseline != null && (
+              <circle
+                cx={x(hover!)}
+                cy={y(hovered.baseline)}
+                r="4.5"
+                fill="var(--series-official)"
+                stroke="var(--surface)"
+                strokeWidth="2"
+              />
+            )}
+          </>
+        )}
+
+        <rect
+          x={M.left}
+          y={M.top}
+          width={PLOT_W}
+          height={PLOT_H}
+          fill="transparent"
+          onMouseMove={handleMove}
+          onMouseLeave={() => setHover(null)}
+        />
+      </svg>
+
+      {hovered && (
+        <div
+          className="tooltip"
+          style={{
+            left: `${((x(hover!) / W) * 100).toFixed(2)}%`,
+            top: `${((y(Math.max(hovered.predicted, hovered.baseline ?? 0)) / H) * 100).toFixed(2)}%`,
+            marginTop: '18px',
+          }}
+        >
+          <div className="tooltip__date">
+            {formatKoreanFull(hovered.d)}
+            {hovered.isFestival && ' · 축제'}
+          </div>
+          <div className="tooltip__row">
+            <span className="tooltip__key">
+              <span className="tooltip__dot" style={{ background: 'var(--series-mirifesta)' }} />
+              미리페스타
+            </span>
+            <b>{hovered.predicted.toLocaleString('ko-KR')}명</b>
+          </div>
+          {hovered.baseline != null && (
+            <div className="tooltip__row">
+              <span className="tooltip__key">
+                <span className="tooltip__dot" style={{ background: 'var(--series-official)' }} />
+                공사 기준선
+              </span>
+              <b>{hovered.baseline.toLocaleString('ko-KR')}명</b>
+            </div>
+          )}
+          <div className="tooltip__row">
+            <span className="tooltip__key">혼잡 지수</span>
+            <b>{hovered.congestion}%</b>
+          </div>
+        </div>
+      )}
+
+      {/* 색에만 의존하지 않도록 표 형태로도 제공 */}
+      <details style={{ marginTop: 12 }}>
+        <summary style={{ fontSize: 12.5, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          표로 보기
+        </summary>
+        <div style={{ maxHeight: 260, overflowY: 'auto', marginTop: 8 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>날짜</th>
+                <th>요일</th>
+                <th>미리페스타</th>
+                <th>공사 기준선</th>
+                <th>혼잡 지수</th>
+              </tr>
+            </thead>
+            <tbody>
+              {days.map((d) => (
+                <tr key={d.d}>
+                  <td>
+                    {`${Number(d.d.slice(4, 6))}/${Number(d.d.slice(6, 8))}`}
+                    {d.isFestival && ' ●'}
+                  </td>
+                  <td>{DOW_LABEL[d.dow]}</td>
+                  <td>{d.predicted.toLocaleString('ko-KR')}</td>
+                  <td>{d.baseline != null ? d.baseline.toLocaleString('ko-KR') : '—'}</td>
+                  <td>{d.congestion}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  )
+}

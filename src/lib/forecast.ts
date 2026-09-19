@@ -1,0 +1,311 @@
+import type {
+  CongestionLevel,
+  ConcentrationSeries,
+  Festival,
+  Forecast,
+  ForecastDay,
+  VisitorSeries,
+} from '../types'
+import { addDays, dayOfWeek, daysBetween, isWeekend, month, rangeYmd } from './date'
+
+/* ────────────────────────────────────────────────────────────
+   미리페스타 예측 모델
+
+   설계 원칙: 블랙박스를 만들지 않는다.
+   지자체 실무자가 "왜 이 숫자냐"고 물었을 때 한 문장으로 답할 수 있어야
+   예산 편성 근거로 쓸 수 있기 때문에, 모든 단계를 분해 가능하게 둔다.
+
+     ① 평상시 기대값  = 수준 × 요일지수 × 월지수 × 연추세
+     ② 축제 증폭 배수  = 과거 동일 축제 기간 실적 ÷ 같은 기간 평상시 기대값
+     ③ 기간 내 분포    = 주말·개막·폐막 가중 (합은 보존)
+     ④ 최종 예측      = ① × (1 + (② − 1) × ③)
+     ⑤ 혼잡 지수      = ④ ÷ 수용 한계 × 100
+   ──────────────────────────────────────────────────────────── */
+
+const DEFAULT_UPLIFT = 1.35
+const UPLIFT_MIN = 1.0
+const UPLIFT_MAX = 4.0
+
+/**
+ * 이 배수 아래는 "검출됨"으로 취급하지 않는다.
+ * 시군구 단위 방문자 데이터의 일별 변동폭을 감안하면 3% 미만의 차이는 노이즈와 구분되지 않는다.
+ * 근거가 약한 숫자를 그럴듯하게 내놓는 것보다, 검출되지 않았다고 말하는 편이 실무에 안전하다.
+ */
+export const UPLIFT_DETECTION_THRESHOLD = 1.03
+
+export function isUpliftDetected(forecast: { upliftFactor: number }): boolean {
+  return forecast.upliftFactor >= UPLIFT_DETECTION_THRESHOLD
+}
+
+function mean(xs: number[]): number {
+  if (xs.length === 0) return 0
+  return xs.reduce((a, b) => a + b, 0) / xs.length
+}
+
+function median(xs: number[]): number {
+  if (xs.length === 0) return 0
+  const s = [...xs].sort((a, b) => a - b)
+  const mid = Math.floor(s.length / 2)
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
+}
+
+function quantile(xs: number[], q: number): number {
+  if (xs.length === 0) return 0
+  const s = [...xs].sort((a, b) => a - b)
+  const pos = (s.length - 1) * q
+  const lo = Math.floor(pos)
+  const hi = Math.ceil(pos)
+  if (lo === hi) return s[lo]
+  return s[lo] + (s[hi] - s[lo]) * (pos - lo)
+}
+
+function clamp(x: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, x))
+}
+
+interface BaselineModel {
+  /** 계절성을 제거한 기준 수준 */
+  level: number
+  dowIndex: number[]
+  monthIndex: number[]
+  trend: number
+  /** 관측 구간의 마지막 날짜 */
+  lastObserved: string
+  expected(ymd: string): number
+}
+
+/**
+ * ① 평상시 기대값 모델 — 요일·월 계절성과 연추세를 분해해 학습
+ *
+ * `excludeDates` 는 과거에 같은 축제가 열렸던 날들이다. 이 날들을 빼고 계절성을 학습하지 않으면,
+ * 매년 같은 달에 열리는 축제의 효과가 그 달의 월 지수에 그대로 흡수되어
+ * "평상시 기대값"이 이미 축제를 포함한 값이 되어 버린다. 그러면 증폭 배수가 1.00배로 붕괴한다.
+ */
+export function buildBaseline(series: VisitorSeries, excludeDates?: Set<string>): BaselineModel {
+  const daily = [...series.daily].sort((a, b) => a.d.localeCompare(b.d))
+  // 계절성 학습에만 쓰는 표본 — 과거 축제 기간 제외
+  const clean = excludeDates ? daily.filter((r) => !excludeDates.has(r.d)) : daily
+  const learn = clean.length > daily.length * 0.5 ? clean : daily
+  const overall = mean(learn.map((r) => r.outside)) || 1
+
+  // 요일 지수
+  const dowIndex = Array.from({ length: 7 }, (_, w) => {
+    const xs = learn.filter((r) => dayOfWeek(r.d) === w).map((r) => r.outside)
+    return xs.length ? clamp(mean(xs) / overall, 0.5, 2.0) : 1
+  })
+
+  // 월 지수
+  const monthIndex = Array.from({ length: 13 }, (_, m) => {
+    if (m === 0) return 1
+    const xs = learn.filter((r) => month(r.d) === m).map((r) => r.outside)
+    return xs.length ? clamp(mean(xs) / overall, 0.5, 2.0) : 1
+  })
+
+  // 계절성을 나눈 잔차 = 수준 (수준·추세도 축제 없는 날만으로 학습)
+  const deseasonalized = learn.map((r) => ({
+    d: r.d,
+    v: r.outside / (dowIndex[dayOfWeek(r.d)] * monthIndex[month(r.d)]),
+  }))
+
+  const lastObserved = daily.length ? daily[daily.length - 1].d : '20250101'
+
+  // 최근 180일 수준
+  const recentCut = addDays(lastObserved, -180)
+  const recent = deseasonalized.filter((r) => r.d >= recentCut).map((r) => r.v)
+  const level = mean(recent.length ? recent : deseasonalized.map((r) => r.v)) || 1
+
+  // 연추세: 최근 365일 vs 직전 365일
+  const y1Cut = addDays(lastObserved, -365)
+  const y2Cut = addDays(lastObserved, -730)
+  const y1 = deseasonalized.filter((r) => r.d > y1Cut).map((r) => r.v)
+  const y2 = deseasonalized.filter((r) => r.d > y2Cut && r.d <= y1Cut).map((r) => r.v)
+  const trend = y1.length && y2.length ? clamp(mean(y1) / mean(y2), 0.8, 1.3) : 1
+
+  return {
+    level,
+    dowIndex,
+    monthIndex,
+    trend,
+    lastObserved,
+    expected(ymd: string) {
+      const yearsAhead = Math.max(0, daysBetween(lastObserved, ymd) / 365)
+      return level * dowIndex[dayOfWeek(ymd)] * monthIndex[month(ymd)] * Math.pow(trend, yearsAhead)
+    },
+  }
+}
+
+const LOOKBACK_YEARS = 3
+/** 축제 전후로 비교 기준을 잡을 기간(일) */
+const REFERENCE_SPAN = 21
+
+/** 과거에 같은 축제가 열렸던 날짜들 (연도별 창) */
+export function pastFestivalWindows(festival: Festival): string[][] {
+  const span = daysBetween(festival.start, festival.end)
+  const out: string[][] = []
+  for (let back = 1; back <= LOOKBACK_YEARS; back++) {
+    const year = Number(festival.start.slice(0, 4)) - back
+    const from = `${year}${festival.start.slice(4)}`
+    out.push(rangeYmd(from, addDays(from, span)))
+  }
+  return out
+}
+
+/**
+ * ② 축제 증폭 배수
+ *
+ * 과거 축제 기간의 방문자를 **바로 그 축제 전후 3주**와 비교한다.
+ * 연간 계절성이나 월 지수를 거치지 않고 바로 옆 기간과 견주므로,
+ * 해당 시기의 계절 효과가 분자·분모에 함께 들어가 서로 상쇄된다.
+ * 남는 것은 축제 그 자체의 기여분이다. 요일 구성 차이만 요일 지수로 보정한다.
+ */
+function estimateUplift(
+  festival: Festival,
+  series: VisitorSeries,
+  model: BaselineModel,
+): { factor: number; basis: string } {
+  const byDate = new Map(series.daily.map((r) => [r.d, r.outside]))
+  const span = daysBetween(festival.start, festival.end)
+  const ratios: number[] = []
+  const yearsUsed: string[] = []
+
+  /** 요일 효과만 제거한 값 */
+  const normalized = (d: string): number | null => {
+    const v = byDate.get(d)
+    if (v == null) return null
+    return v / (model.dowIndex[dayOfWeek(d)] || 1)
+  }
+
+  for (let back = 1; back <= LOOKBACK_YEARS; back++) {
+    const year = Number(festival.start.slice(0, 4)) - back
+    const from = `${year}${festival.start.slice(4)}`
+    const to = addDays(from, span)
+
+    const festWindow = rangeYmd(from, to)
+    const refWindow = [
+      ...rangeYmd(addDays(from, -REFERENCE_SPAN), addDays(from, -1)),
+      ...rangeYmd(addDays(to, 1), addDays(to, REFERENCE_SPAN)),
+    ]
+
+    const fv = festWindow.map(normalized).filter((v): v is number => v != null)
+    const rv = refWindow.map(normalized).filter((v): v is number => v != null)
+    if (fv.length < festWindow.length * 0.6) continue
+    if (rv.length < refWindow.length * 0.4) continue
+
+    const r = mean(fv) / (mean(rv) || 1)
+    if (Number.isFinite(r) && r > 0) {
+      ratios.push(clamp(r, UPLIFT_MIN, UPLIFT_MAX))
+      yearsUsed.push(String(year))
+    }
+  }
+
+  if (ratios.length === 0) {
+    return {
+      factor: DEFAULT_UPLIFT,
+      basis: '과거 동기간 방문자 데이터가 부족해 전국 지역축제 평균 증폭률을 적용했습니다.',
+    }
+  }
+
+  const factor = median(ratios)
+  if (factor < UPLIFT_DETECTION_THRESHOLD) {
+    return {
+      factor,
+      basis: `${yearsUsed.join('·')}년 실적에서는 축제 전후 ${REFERENCE_SPAN}일 대비 뚜렷한 방문 증가가 관측되지 않았습니다. 시군구 전체 방문 규모가 커서 축제 효과가 통계적으로 묻히는 경우입니다.`,
+    }
+  }
+
+  return {
+    factor,
+    basis: `${yearsUsed.join('·')}년 축제 기간을 각각 그 전후 ${REFERENCE_SPAN}일과 대조해 산출했습니다 (표본 ${ratios.length}개). 계절 효과는 분자·분모에서 상쇄됩니다.`,
+  }
+}
+
+/** ③ 축제 기간 내 분포 가중 — 합이 보존되도록 평균 1로 정규화 */
+function periodWeights(days: string[], start: string, end: string): number[] {
+  const raw = days.map((d) => {
+    let w = 1
+    if (isWeekend(d)) w += 0.45
+    if (d === start) w += 0.2
+    if (d === end) w += 0.1
+    return w
+  })
+  const m = mean(raw) || 1
+  return raw.map((w) => w / m)
+}
+
+function levelOf(congestion: number): CongestionLevel {
+  if (congestion < 70) return 'low'
+  if (congestion < 90) return 'normal'
+  if (congestion < 110) return 'high'
+  return 'critical'
+}
+
+export function buildForecast(
+  festival: Festival,
+  series: VisitorSeries,
+  concentration: ConcentrationSeries | undefined,
+): Forecast {
+  // 과거 축제 기간을 계절성 학습에서 빼야 "축제가 없었다면"의 기준선이 나온다
+  const excludeDates = new Set(pastFestivalWindows(festival).flat())
+  const model = buildBaseline(series, excludeDates)
+  const { factor: upliftFactor, basis: upliftBasis } = estimateUplift(festival, series, model)
+
+  // 축제 전후 7일을 포함해 준비·정리 기간까지 보여준다
+  const from = addDays(festival.start, -7)
+  const to = addDays(festival.end, 7)
+  const allDays = rangeYmd(from, to)
+  const festivalDays = rangeYmd(festival.start, festival.end)
+  const weights = periodWeights(festivalDays, festival.start, festival.end)
+  const weightOf = new Map(festivalDays.map((d, i) => [d, weights[i]]))
+
+  // 수용 한계: 과거 2년간 실제로 감당해본 최대 수준(상위 1%)
+  // — 과거 축제일이 포함된 값이므로 "이 지역이 실제로 겪어본 최대 부하"를 뜻한다
+  const recent2y = series.daily
+    .filter((r) => r.d > addDays(model.lastObserved, -730))
+    .map((r) => r.outside)
+  const capacity = Math.max(
+    1,
+    quantile(recent2y.length ? recent2y : series.daily.map((r) => r.outside), 0.99),
+  )
+
+  // 공사 집중률 → 방문자 규모로 환산 (형태만 빌려온다)
+  const rateByDate = new Map(concentration?.points.map((p) => [p.d, p.rate]) ?? [])
+  const rateMean = mean([...rateByDate.values()]) || 1
+
+  const days: ForecastDay[] = allDays.map((d) => {
+    const expected = model.expected(d)
+    const isFestival = d >= festival.start && d <= festival.end
+    const w = weightOf.get(d) ?? 0
+    const predicted = expected * (isFestival ? 1 + (upliftFactor - 1) * w : 1)
+
+    const rate = rateByDate.get(d)
+    const baseline = rate != null ? Math.round(model.level * (rate / rateMean)) : null
+
+    const congestion = (predicted / capacity) * 100
+    return {
+      d,
+      dow: dayOfWeek(d),
+      baseline,
+      predicted: Math.round(predicted),
+      attributable: Math.max(0, Math.round(predicted - expected)),
+      isFestival,
+      congestion: Math.round(congestion),
+      level: levelOf(congestion),
+    }
+  })
+
+  const festivalOnly = days.filter((x) => x.isFestival)
+  const totalVisitors = festivalOnly.reduce((a, b) => a + b.predicted, 0)
+  const baseTotal = festivalOnly.reduce((a, b) => a + model.expected(b.d), 0)
+  const peak = festivalOnly.reduce((a, b) => (b.predicted > a.predicted ? b : a), festivalOnly[0] ?? days[0])
+
+  return {
+    festival,
+    days,
+    totalVisitors: Math.round(totalVisitors),
+    upliftVisitors: Math.round(totalVisitors - baseTotal),
+    upliftFactor,
+    upliftBasis,
+    peak,
+    capacity: Math.round(capacity),
+  }
+}
