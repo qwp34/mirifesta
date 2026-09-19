@@ -86,7 +86,7 @@ body {
   background: var(--page);
   color: var(--text-primary);
   font-family: var(--font);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
@@ -120,7 +120,7 @@ body {
 }
 
 .brand__mark {
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -131,7 +131,7 @@ body {
 }
 
 .brand__tag {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -139,7 +139,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -171,14 +171,14 @@ body {
 
 .card__title {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 
 .card__sub {
   margin: 4px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -201,7 +201,7 @@ body {
 
 /* ── 축제 선택 ───────────────────────────── */
 
-.picker__eyebrow { margin: 0 0 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); }
+.picker__eyebrow { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); }
 
 .picker__current {
   width: 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
@@ -216,7 +216,7 @@ body {
 .picker__current-main { display: flex; flex-direction: column; min-width: 0; }
 
 .picker__current-name {
-  font-size: 15px; font-weight: 700; letter-spacing: -0.015em;
+  font-size: 16px; font-weight: 700; letter-spacing: -0.015em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
@@ -230,7 +230,7 @@ body {
 .picker__panel { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--grid); }
 
 .picker__search {
-  width: 100%; padding: 9px 11px; font: inherit; font-size: 13.5px;
+  width: 100%; padding: 9px 11px; font: inherit; font-size: 15px;
   color: var(--text-primary); background: var(--surface-sunken);
   border: 1px solid var(--border); border-radius: 9px; outline-offset: 2px;
 }
@@ -255,13 +255,13 @@ body {
 .picker__item[aria-current='true'] { background: var(--surface-sunken); border-color: var(--series-mirifesta); }
 
 .picker__name {
-  font-size: 13.5px; font-weight: 600; display: block;
+  font-size: 15px; font-weight: 600; display: block;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-.picker__meta { font-size: 12px; color: var(--text-muted); display: block; margin-top: 1px; }
+.picker__meta { font-size: 13px; color: var(--text-muted); display: block; margin-top: 1px; }
 
-.picker__uplift { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 650; color: var(--series-mirifesta); }
+.picker__uplift { display: block; margin-top: 3px; font-size: 13px; font-weight: 650; color: var(--series-mirifesta); }
 
 .picker__uplift--none { color: var(--text-muted); font-weight: 500; }
 
@@ -341,7 +341,7 @@ body {
 }
 
 .brief__eyebrow {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -350,7 +350,7 @@ body {
 
 .brief__verdict {
   margin: 5px 0 0;
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.35;
@@ -377,7 +377,7 @@ body {
   grid-template-columns: 20px auto minmax(0, 1fr);
   align-items: start;
   gap: 9px;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
 }
 
@@ -414,7 +414,7 @@ body {
 }
 
 .brief__tag {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-muted);
   border: 1px solid var(--border);
@@ -432,7 +432,7 @@ body {
   margin: 13px 0 0;
   padding-top: 11px;
   border-top: 1px solid var(--grid);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -444,7 +444,7 @@ body {
   gap: 5px;
   padding: 2px 8px 2px 6px;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   border: 1px solid var(--border);
   white-space: nowrap;
@@ -515,20 +515,20 @@ body {
 
 .trend-stat__label {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
 .trend-stat__value {
   margin: 2px 0 0;
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .trend-stat__note {
   margin: 2px 0 0;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -551,7 +551,7 @@ body {
 
 .notice__title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 650;
 }
 
@@ -579,7 +579,7 @@ body {
 
 .festival-head h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -596,7 +596,7 @@ body {
   gap: 5px;
   padding: 4px 9px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   border: 1px solid var(--border);
   color: var(--text-secondary);
@@ -640,13 +640,13 @@ body {
 }
 
 .kpi__label {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
   margin: 0;
 }
 
 .kpi__value {
-  font-size: 27px;
+  font-size: 30px;
   font-weight: 700;
   letter-spacing: -0.025em;
   margin: 3px 0 0;
@@ -654,14 +654,14 @@ body {
 }
 
 .kpi__unit {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text-secondary);
   margin-left: 2px;
 }
 
 .kpi__note {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
   margin: 3px 0 0;
 }
@@ -689,7 +689,7 @@ body {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -735,7 +735,7 @@ body {
   border-radius: 9px;
   box-shadow: var(--shadow);
   padding: 9px 11px;
-  font-size: 12.5px;
+  font-size: 13px;
   min-width: 152px;
   transform: translate(-50%, -100%);
 }
@@ -782,7 +782,7 @@ body {
 
 .calendar__dow {
   text-align: center;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-muted);
   padding-bottom: 2px;
 }
@@ -811,19 +811,19 @@ body {
 }
 
 .calendar__day {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
 .calendar__value {
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
 .calendar__level {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -859,7 +859,7 @@ body {
 
 .report__headline {
   margin: 0;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.015em;
 }
@@ -867,7 +867,7 @@ body {
 .report__summary {
   margin: 8px 0 0;
   color: var(--text-secondary);
-  font-size: 13.5px;
+  font-size: 15px;
 }
 
 .report__grid {
@@ -884,7 +884,7 @@ body {
 }
 
 .subhead {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -905,12 +905,12 @@ body {
 }
 
 .budget__item {
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .budget__amount {
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -937,7 +937,7 @@ body {
 
 .budget__note {
   grid-column: 1 / -1;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -964,7 +964,7 @@ body {
 .table thead th {
   color: var(--text-muted);
   font-weight: 600;
-  font-size: 12px;
+  font-size: 13px;
   border-bottom-color: var(--axis);
 }
 
@@ -997,7 +997,7 @@ body {
 
 .advisory__title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 650;
 }
 
@@ -1047,10 +1047,11 @@ body {
 .sources-btn {
   display: inline-flex;
   align-items: center;
+  min-height: 32px;
   gap: 5px;
   flex: none;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
   background: var(--surface);
@@ -1115,14 +1116,14 @@ body {
 
 .modal__title {
   margin: 0;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.015em;
 }
 
 .modal__sub {
   margin: 3px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -1217,7 +1218,7 @@ body {
 }
 
 .source__kind {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.02em;
   padding: 1.5px 6px;
@@ -1245,13 +1246,13 @@ body {
 }
 
 .source__label {
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 650;
 }
 
 .source__detail {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--text-secondary);
 }
@@ -1277,7 +1278,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -1295,7 +1296,7 @@ body {
 }
 
 .method {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-muted);
   margin: 14px 0 0;
   padding-top: 13px;
@@ -1303,7 +1304,7 @@ body {
 }
 
 .method code {
-  font-size: 12px;
+  font-size: 13px;
   background: var(--surface-sunken);
   padding: 1px 5px;
   border-radius: 4px;
@@ -1315,7 +1316,7 @@ body {
   border-radius: 8px;
   padding: 5px 10px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -1340,4 +1341,25 @@ body {
   padding: 64px 24px;
   text-align: center;
   color: var(--text-muted);
+}
+
+
+/* ── 터치 영역 ──────────────────────────────
+   「디지털 정부서비스 UI/UX 가이드라인」 기준:
+   마우스 상호작용 17×17px, 터치 상호작용 44×44px 이상.
+   포인터가 거친 환경에서만 키워 데스크톱 밀도를 해치지 않는다. */
+@media (pointer: coarse) {
+  .sources-btn,
+  .toggle,
+  .modal__close,
+  .section-nav__list a,
+  .picker__item,
+  .picker__current {
+    min-height: 44px;
+  }
+
+  .budget-input input,
+  .picker__search {
+    min-height: 44px;
+  }
 }

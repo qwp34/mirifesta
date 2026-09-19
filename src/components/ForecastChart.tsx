@@ -124,7 +124,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
               x={(bandStart + bandEnd) / 2}
               y={M.top - 9}
               textAnchor="middle"
-              fontSize="11.5"
+              fontSize="13"
               fontWeight="600"
               fill="var(--text-muted)"
             >
@@ -148,7 +148,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
               x={M.left - 10}
               y={y(t) + 4}
               textAnchor="end"
-              fontSize="11"
+              fontSize="12.5"
               fill="var(--text-muted)"
               style={{ fontVariantNumeric: 'tabular-nums' }}
             >
@@ -174,7 +174,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
             x={x(i)}
             y={M.top + PLOT_H + 19}
             textAnchor="middle"
-            fontSize="11"
+            fontSize="12.5"
             fill="var(--text-muted)"
           >
             {`${Number(days[i].d.slice(4, 6))}/${Number(days[i].d.slice(6, 8))}`}
@@ -208,7 +208,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
         <text
           x={x(n - 1) + 8}
           y={y(days[n - 1].predicted) + 4}
-          fontSize="11.5"
+          fontSize="13"
           fontWeight="650"
           fill="var(--series-mirifesta)"
         >
@@ -218,7 +218,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
           <text
             x={x(lastBaselineIdx) + 8}
             y={y(days[lastBaselineIdx].baseline!) + 4}
-            fontSize="11.5"
+            fontSize="13"
             fontWeight="650"
             fill="var(--series-official)"
           >
@@ -258,7 +258,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
                 x={x(peakIdx)}
                 y={y(days[peakIdx].predicted) - 17}
                 textAnchor="middle"
-                fontSize="11.5"
+                fontSize="13"
                 fontWeight="700"
                 fill="var(--text-primary)"
                 style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -269,7 +269,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
                 x={x(peakIdx)}
                 y={y(days[peakIdx].predicted) - 30}
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="12.5"
                 fontWeight="700"
                 fill={tone}
               >

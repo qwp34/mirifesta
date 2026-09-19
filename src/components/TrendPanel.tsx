@@ -81,7 +81,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
               strokeWidth="1"
               strokeDasharray="3 3"
             />
-            <text x={x(0)} y={M.top - 7} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--text-muted)">
+            <text x={x(0)} y={M.top - 7} textAnchor="middle" fontSize="12.5" fontWeight="600" fill="var(--text-muted)">
               개막
             </text>
           </>
@@ -90,7 +90,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
         {ticks.map((t) => (
           <g key={t}>
             <line x1={M.left} x2={M.left + PLOT_W} y1={y(t)} y2={y(t)} stroke="var(--grid)" strokeWidth="1" />
-            <text x={M.left - 9} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">
+            <text x={M.left - 9} y={y(t) + 4} textAnchor="end" fontSize="12.5" fill="var(--text-muted)">
               {t}
             </text>
           </g>
@@ -106,7 +106,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
         />
 
         {xTicks.map((k) => (
-          <text key={k} x={x(k)} y={M.top + PLOT_H + 18} textAnchor="middle" fontSize="11" fill="var(--text-muted)">
+          <text key={k} x={x(k)} y={M.top + PLOT_H + 18} textAnchor="middle" fontSize="12.5" fill="var(--text-muted)">
             {ddayLabel(k)}
           </text>
         ))}
@@ -133,7 +133,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
         )}
 
         {lastEnd && (
-          <text x={x(lastEnd.dday) + 8} y={y(lastEnd.ratio) + 4} fontSize="11.5" fontWeight="650" fill="var(--text-muted)">
+          <text x={x(lastEnd.dday) + 8} y={y(lastEnd.ratio) + 4} fontSize="13" fontWeight="650" fill="var(--text-muted)">
             작년
           </text>
         )}
@@ -150,7 +150,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
             <text
               x={x(thisEnd.dday) + 9}
               y={y(thisEnd.ratio) - 8}
-              fontSize="11.5"
+              fontSize="13"
               fontWeight="650"
               fill="var(--series-mirifesta)"
             >
@@ -175,7 +175,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
               x={x(analysis.liftoffDday) - 6}
               y={M.top + 11}
               textAnchor="end"
-              fontSize="10.5"
+              fontSize="13"
               fontWeight="600"
               fill="var(--text-muted)"
             >
