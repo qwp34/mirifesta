@@ -8,6 +8,14 @@ const M = { top: 22, right: 78, bottom: 34, left: 46 }
 const PLOT_W = W - M.left - M.right
 const PLOT_H = H - M.top - M.bottom
 
+/** 배경 위에 얹히는 글자를 띄우는 후광 (ForecastChart 와 같은 기법) */
+const HALO = {
+  paintOrder: 'stroke fill' as const,
+  stroke: 'var(--surface)',
+  strokeWidth: 4,
+  strokeLinejoin: 'round' as const,
+}
+
 function ddayLabel(k: number): string {
   if (k === 0) return '개막'
   return k < 0 ? `D${k}` : `D+${k}`
@@ -133,7 +141,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
         )}
 
         {lastEnd && (
-          <text x={x(lastEnd.dday) + 8} y={y(lastEnd.ratio) + 4} fontSize="13" fontWeight="650" fill="var(--text-muted)">
+          <text x={x(lastEnd.dday) + 8} y={y(lastEnd.ratio) + 4} fontSize="13" fontWeight="650" fill="var(--text-muted)" style={HALO}>
             작년
           </text>
         )}
@@ -153,6 +161,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
               fontSize="13"
               fontWeight="650"
               fill="var(--series-mirifesta)"
+              style={HALO}
             >
               올해
             </text>

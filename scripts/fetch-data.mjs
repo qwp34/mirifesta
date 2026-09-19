@@ -164,7 +164,8 @@ function progress(label, done, total) {
 
 /* ── 1. 축제 목록 ──────────────────────────────────────── */
 
-const TODAY = toYmd(new Date())
+// 한국 API 이므로 한국 날짜로 센다. UTC 로 계산하면 자정 직후 하루가 밀린다.
+const TODAY = toYmd(new Date(Date.now() + 9 * 3600 * 1000))
 
 async function fetchFestivals() {
   console.log(`\n[1/3] 축제 정보 수집 (${TODAY} ~ ${addDays(TODAY, AHEAD)})`)
@@ -252,25 +253,41 @@ async function fetchVisitors(signguCds) {
   const wanted = new Set(signguCds)
 
   /* ── 사전 점검 ───────────────────────────────────────
-     1,095회를 다 쓰고 나서 "0일"을 마주하면 하루치 한도를 통째로 날린 뒤다.
-     먼저 하루만 받아 보고, 비어 있으면 거기서 멈춘다. */
-  const probeDate = addDays(TODAY, -8)
-  const probe = await call(DATALAB, 'locgoRegnVisitrDDList', {
-    startYmd: probeDate,
-    endYmd: probeDate,
-    numOfRows: 2000,
-    pageNo: 1,
-  })
-  if (probe.length === 0) {
-    console.error(`\n✗ 사전 점검 실패 — ${probeDate} 응답에 데이터가 없습니다.`)
+     이 통계는 실시간이 아니다. 관광 빅데이터는 한 달 안팎 뒤에 공표되므로
+     "어제"를 물으면 한도가 멀쩡해도 빈 응답이 온다.
+     그래서 먼저 며칠을 더듬어 '공표된 가장 최근 날짜'를 찾고, 거기서부터 거슬러 올라간다.
+     1,095회를 다 쓰고 나서 0일을 마주하는 일도, 없는 날을 묻느라 한도를 버리는 일도 막는다. */
+  let frontier = null
+  let probe = []
+  const probeSteps = [20, 30, 40, 55, 70, 90, 120]
+  for (const back of probeSteps) {
+    const d = addDays(TODAY, -back)
+    const rows = await call(DATALAB, 'locgoRegnVisitrDDList', {
+      startYmd: d,
+      endYmd: d,
+      numOfRows: 2000,
+      pageNo: 1,
+    })
+    if (rows.length > 0) {
+      frontier = d
+      probe = rows
+      console.log(`  공표 최신일 탐색 — ${d} 에서 ${rows.length}행 확인 (오늘 기준 ${back}일 전)`)
+      break
+    }
+    console.log(`  · ${d} 비어 있음 (공표 전)`)
+  }
+
+  if (!frontier) {
+    console.error(`\n✗ 사전 점검 실패 — 최근 ${probeSteps[probeSteps.length - 1]}일 안에 공표된 날짜를 찾지 못했습니다.`)
     console.error('  1,095회를 낭비하지 않도록 여기서 중단합니다.')
-    console.error('  가장 흔한 원인은 일일 트래픽 한도입니다(오늘 이미 수집을 돌렸다면 소진됐을 수 있음).')
-    console.error('  자정(KST) 이후 다시 시도하거나, 공공데이터포털에서 잔여 호출 수를 확인하세요.')
+    console.error('  원인 후보: 일일 트래픽 한도 소진, 또는 서비스 응답 이상.')
+    console.error('  공공데이터포털에서 잔여 호출 수를 확인하고 자정(KST) 이후 다시 시도하세요.')
     process.exit(1)
   }
+
   const probeCodes = new Set(probe.map((r) => String(r.signguCode ?? '')))
   const matched = [...wanted].filter((cd) => probeCodes.has(cd))
-  console.log(`  사전 점검 ${probeDate} — ${probe.length}행 수신 / 시군구 ${probeCodes.size}곳`)
+  console.log(`  수집 구간 ${addDays(frontier, -(days - 1))} ~ ${frontier} · 시군구 ${probeCodes.size}곳 확인`)
   console.log(`  대상 ${wanted.size}곳 중 ${matched.length}곳 일치`)
   if (matched.length === 0) {
     console.error('\n✗ 응답에 우리가 찾는 시군구 코드가 하나도 없습니다. 코드 체계가 다릅니다.')
@@ -285,7 +302,8 @@ async function fetchVisitors(signguCds) {
   const store = new Map() // signguCd -> Map(date -> {outside, local, foreign})
   for (const cd of wanted) store.set(cd, new Map())
 
-  const dates = Array.from({ length: days }, (_, i) => addDays(TODAY, -(i + 1)))
+  // 공표되지 않은 최근 날짜를 묻는 것은 호출 낭비다. 공표 최신일에서 시작한다.
+  const dates = Array.from({ length: days }, (_, i) => addDays(frontier, -i))
   let done = 0
   let failed = 0
   let totalRows = 0
@@ -498,6 +516,24 @@ if (usable.length === 0 || usableSeries === 0) {
   console.error(`  기존 ${OUT} 은(는) 그대로 보존됩니다.`)
   if (quotaExceeded) console.error('  원인: 일일 트래픽 한도 초과. 자정(KST) 이후 재시도하세요.')
   process.exit(1)
+}
+
+/* 1,095회를 쓰다가 중간에 한도가 끊기는 경우.
+   예전에는 전부 버렸지만, 600일치라도 모델을 돌리기에는 충분하다.
+   구간이 짧아졌다는 사실만 분명히 알리고 저장한다 — 하루치 호출을 통째로 날리는 쪽이 더 나쁘다. */
+const lengths = Object.values(visitors)
+  .map((v) => v.daily.length)
+  .sort((a, b) => a - b)
+const medianLen = lengths[Math.floor(lengths.length / 2)] ?? 0
+if (quotaExceeded || medianLen < YEARS * 365 * 0.9) {
+  console.warn(`\n! 수집 구간이 목표보다 짧습니다 — 시군구 중앙값 ${medianLen}일 / 목표 ${YEARS * 365}일`)
+  if (quotaExceeded) console.warn('  원인: 수집 도중 일일 트래픽 한도 초과.')
+  if (medianLen < 400) {
+    console.error('  400일 미만은 연간 추세를 배울 수 없어 저장하지 않습니다.')
+    console.error(`  기존 ${OUT} 은(는) 그대로 보존됩니다. 자정(KST) 이후 다시 시도하세요.`)
+    process.exit(1)
+  }
+  console.warn('  400일 이상이므로 저장은 진행합니다. 여유가 되면 내일 다시 받아 구간을 채우십시오.')
 }
 
 mkdirSync(dirname(OUT), { recursive: true })

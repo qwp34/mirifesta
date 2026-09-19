@@ -12,6 +12,17 @@ const PLOT_H = H - M.top - M.bottom
 /** 피크 위에 얹히는 두 줄 레이블(수치 + 혼잡 등급)이 차지하는 세로 공간 */
 const PEAK_LABEL_HEADROOM = 58
 
+/* SVG 텍스트에는 CSS text-shadow 도 background 도 적용되지 않는다.
+   대신 글자 테두리를 배경색으로 먼저 칠하고(paint-order: stroke) 그 위에 글자를 얹으면
+   어떤 배경 위에서도 글자가 떠오른다. 축제 기간 음영 위의 피크 레이블이 이 경우다. */
+const HALO = {
+  paintOrder: 'stroke fill' as const,
+  stroke: 'var(--surface)',
+  strokeWidth: 4,
+  strokeLinejoin: 'round' as const,
+}
+
+
 function niceTicks(max: number, count = 4): number[] {
   const raw = max / count
   const mag = Math.pow(10, Math.floor(Math.log10(raw)))
@@ -158,6 +169,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
               fontSize="13"
               fontWeight="600"
               fill="var(--text-muted)"
+              style={HALO}
             >
               축제 기간
             </text>
@@ -242,6 +254,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
           fontSize="13"
           fontWeight="650"
           fill="var(--series-mirifesta)"
+          style={HALO}
         >
           미리페스타
         </text>
@@ -252,6 +265,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
             fontSize="13"
             fontWeight="650"
             fill="var(--series-official)"
+            style={HALO}
           >
             공사 기준선
           </text>
@@ -292,7 +306,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
                 fontSize="13"
                 fontWeight="700"
                 fill="var(--text-primary)"
-                style={{ fontVariantNumeric: 'tabular-nums' }}
+                style={{ fontVariantNumeric: 'tabular-nums', ...HALO }}
               >
                 {days[peakIdx].predicted.toLocaleString('ko-KR')}명
               </text>
@@ -303,6 +317,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
                 fontSize="12.5"
                 fontWeight="700"
                 fill={tone}
+                style={HALO}
               >
                 {lv === 'critical'
                   ? `위험 ${days[peakIdx].congestion}%`

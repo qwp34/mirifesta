@@ -128,10 +128,19 @@ for (const f of bundle.festivals) {
     const prevVals = prevWindow.map((d) => byDate.get(d))
     const hasPrev = prevVals.every((v) => v != null) && prevVals.length === window.length
 
-    const pairs = window.map((d) => ({ actual: byDate.get(d)!, pred: predByDate.get(d) ?? 0 }))
-    const flatPairs = window.map((d) => ({ actual: byDate.get(d)!, pred: flat.expected(d) }))
+    const pairs = window.map((d) => ({
+      actual: byDate.get(d)!,
+      pred: predByDate.get(d) ?? 0,
+    }))
+    const flatPairs = window.map((d) => ({
+      actual: byDate.get(d)!,
+      pred: flat.expected(d),
+    }))
     const prevPairs = hasPrev
-      ? window.map((d, i) => ({ actual: byDate.get(d)!, pred: prevVals[i] as number }))
+      ? window.map((d, i) => ({
+          actual: byDate.get(d)!,
+          pred: prevVals[i] as number,
+        }))
       : []
 
     const decompPairs = window.map((d) => ({
@@ -193,12 +202,23 @@ for (const r of rows) {
 }
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
+/** 중앙값 — 표본 하나(계룡軍문화축제 110.8%)가 평균을 끌어올리는 것을 막는다 */
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b)
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
+}
 const withPrev = rows.filter((r) => r.mapeLastYear != null)
 const summary = {
   generatedAt: new Date().toISOString(),
-  method: '개막 전일 기준으로 데이터를 절단하고 동일한 예측 모델로 과거 축제를 예측한 뒤 실측과 대조',
+  method:
+    '개막 전일 기준으로 데이터를 절단하고 동일한 예측 모델로 과거 축제를 예측한 뒤 실측과 대조',
   festivals: rows.length,
   mapeModel: avg(rows.map((r) => r.mapeModel)),
+  mapeModelMedian: median(rows.map((r) => r.mapeModel)),
+  mapeFlatMedian: median(rows.map((r) => r.mapeFlat)),
+  mapeLastYearMedian: withPrev.length
+    ? median(withPrev.map((r) => r.mapeLastYear as number))
+    : null,
   mapeFlat: avg(rows.map((r) => r.mapeFlat)),
   mapeDecomposition: avg(rows.map((r) => r.mapeRidge)),
   mapeLastYear: withPrev.length ? avg(withPrev.map((r) => r.mapeLastYear as number)) : null,
@@ -208,6 +228,10 @@ const summary = {
 console.log('─'.repeat(88))
 console.log(
   `${pad('평균', 24)}${pad('', 6)}${pad(`${num(summary.mapeModel)}%`, 11)}${pad(`${num(summary.mapeDecomposition)}%`, 10)}${pad(`${num(summary.mapeFlat)}%`, 10)}${pad(summary.mapeLastYear == null ? '—' : `${num(summary.mapeLastYear)}%`, 10)}`,
+)
+
+console.log(
+  `${pad('중앙값', 24)}${pad('', 6)}${pad(`${num(summary.mapeModelMedian)}%`, 11)}${pad('', 10)}${pad(`${num(summary.mapeFlatMedian)}%`, 10)}${pad(summary.mapeLastYearMedian == null ? '—' : `${num(summary.mapeLastYearMedian)}%`, 10)}`,
 )
 
 const beatsFlat = summary.mapeModel < summary.mapeFlat

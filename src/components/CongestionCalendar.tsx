@@ -36,8 +36,8 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
           ) : (
             <div
               key={cell.d}
-              className={`calendar__cell calendar__cell--${cell.level}${
-                cell.isFestival ? '' : ' calendar__cell--outside'
+              className={`calendar__cell calendar__cell--${cell.level} ${
+                cell.isFestival ? 'calendar__cell--festival' : 'calendar__cell--outside'
               }`}
             >
               <span className="calendar__day">
@@ -63,7 +63,7 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
         </li>
         <li>혼잡도 100% = 과거 2년간 이 지역이 실제로 감당해 본 최대 방문 규모(상위 1%)</li>
         <li>100% 초과 = 전례 없는 규모</li>
-        <li>옅게 표시된 날은 축제 기간 밖</li>
+        <li>테두리가 굵은 칸이 축제 기간 · 옅게 표시된 날은 기간 밖</li>
       </ul>
     </>
   )

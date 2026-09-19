@@ -18,6 +18,7 @@ import { CongestionCalendar } from './components/CongestionCalendar'
 import { ActionReport } from './components/ActionReport'
 import { DashboardSkeleton, EmptyState } from './components/Placeholders'
 import { AccuracyPanel } from './components/AccuracyPanel'
+import { FestivalMap } from './components/FestivalMap'
 
 const DEFAULT_BUDGET = 300_000_000
 
@@ -48,7 +49,8 @@ export default function App() {
   const budgetEok = toNumber(budgetInput)
   const staffPer1000 = toNumber(staffInput)
   // 0 이나 빈 값은 '입력하지 않음'으로 본다. 0명 수용은 의미가 없다.
-  const capacityOverride = toNumber(capacityInput) > 0 ? toNumber(capacityInput) * 10_000 : undefined
+  const capacityOverride =
+    toNumber(capacityInput) > 0 ? toNumber(capacityInput) * 10_000 : undefined
   // 기본은 라이트. 행정 문서에 캡처해 넣는 용도가 많고,
   // OS가 다크인 실무자 환경에서 예고 없이 어두운 화면이 뜨는 것을 피한다.
   // contrast = 선명한 화면 모드 (가이드라인상 본문 명도 대비 15:1 이상)
@@ -102,6 +104,33 @@ export default function App() {
   }, [bundle, selectedId])
 
   const selected = bundle?.festivals.find((f) => f.id === selectedId) ?? null
+
+  // 전국 점지도는 선택한 축제의 시군구 자료와 무관하게 bundle 만으로 그려진다.
+  // 그래서 예측 화면이 못 뜨는 경우(자료 부족·불러오기 실패)에도 같이 보여 준다.
+  const mapSection = bundle ? (
+    <section className="card" id="map">
+      <div className="card__head">
+        <div className="card__head-row">
+          <h2 className="card__title">전국 축제 현황</h2>
+        </div>
+        <p className="card__sub">
+          같은 시기에 다른 지역은 어디가 붐비는지 한눈에 봅니다. 점의 색은 각 축제 피크일의 혼잡도,
+          크기는 축제가 끌어오는 추가 방문객 규모입니다.
+        </p>
+      </div>
+      <div className="card__body">
+        <FestivalMap
+          festivals={bundle.festivals}
+          summary={bundle.summary}
+          selectedId={selectedId}
+          onSelect={(id) => {
+            setSelectedId(id)
+            document.getElementById('brief')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }}
+        />
+      </div>
+    </section>
+  ) : null
   const series = selected ? seriesCache[selected.signguCd] : undefined
 
   // 선택한 축제의 시군구 원자료를 필요할 때 받아온다
@@ -134,7 +163,12 @@ export default function App() {
   // 예측은 선택한 축제 하나만 만든다. 목록에 필요한 값은 이미 summary 에 있다.
   const forecast = useMemo(() => {
     if (!selected || !series || series.daily.length < 100 || !bundle) return null
-    return buildForecast(selected, series, bundle.concentration[selected.signguCd], capacityOverride)
+    return buildForecast(
+      selected,
+      series,
+      bundle.concentration[selected.signguCd],
+      capacityOverride,
+    )
   }, [selected, series, bundle, capacityOverride])
 
   const trendRaw = selected ? bundle?.trends?.[selected.id] : undefined
@@ -234,14 +268,24 @@ export default function App() {
           <span>수집 {new Date(bundle.generatedAt).toLocaleDateString('ko-KR')}</span>
           <button type="button" className="toggle print-btn" onClick={() => window.print()}>
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M6 8V3.6h8V8" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+              <path
+                d="M6 8V3.6h8V8"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
               <path
                 d="M4.4 8h11.2c.7 0 1.2.5 1.2 1.2v4.2c0 .6-.5 1.2-1.2 1.2H14V12H6v2.6H4.4c-.7 0-1.2-.6-1.2-1.2V9.2c0-.7.5-1.2 1.2-1.2z"
                 stroke="currentColor"
                 strokeWidth="1.6"
                 strokeLinejoin="round"
               />
-              <path d="M6 12h8v4.4H6V12z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+              <path
+                d="M6 12h8v4.4H6V12z"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
             </svg>
             보고서 인쇄
           </button>
@@ -259,9 +303,7 @@ export default function App() {
                 aria-pressed={theme === value}
                 onClick={() => setTheme(value)}
                 title={
-                  value === 'contrast'
-                    ? '명도 대비를 높여 시각적 접근성을 강화한 모드'
-                    : undefined
+                  value === 'contrast' ? '명도 대비를 높여 시각적 접근성을 강화한 모드' : undefined
                 }
               >
                 {label}
@@ -284,11 +326,15 @@ export default function App() {
           {forecast && (
             <SectionNav
               sections={[
-                { id: 'brief', label: brief?.generated ? '자동 생성 브리핑' : '핵심 브리핑' },
+                {
+                  id: 'brief',
+                  label: brief?.generated ? '자동 생성 브리핑' : '핵심 브리핑',
+                },
                 { id: 'forecast', label: '일별 방문객 예측' },
                 ...(trend ? [{ id: 'trend', label: '검색 관심도' }] : []),
                 { id: 'congestion', label: '일자별 혼잡도' },
                 { id: 'budget', label: '예산 · 인프라 배분' },
+                { id: 'map', label: '전국 축제 현황' },
                 ...(backtest ? [{ id: 'accuracy', label: '예측 정확도 검증' }] : []),
                 { id: 'sources', label: '산출 근거' },
               ]}
@@ -318,8 +364,9 @@ export default function App() {
                 {formatKoreanFull(selected.end)}
               </p>
               <p>
-                한국관광공사 관광 빅데이터 기준 {new Date(bundle.generatedAt).toLocaleDateString('ko-KR')}{' '}
-                수집 · 출력 {new Date().toLocaleDateString('ko-KR')} · 미리페스타
+                한국관광공사 관광 빅데이터 기준{' '}
+                {new Date(bundle.generatedAt).toLocaleDateString('ko-KR')} 수집 · 출력{' '}
+                {new Date().toLocaleDateString('ko-KR')} · 미리페스타
               </p>
             </div>
           )}
@@ -332,26 +379,32 @@ export default function App() {
               </p>
             </>
           ) : seriesError ? (
-            <div className="card">
-              <div className="card__body">
-                <EmptyState
-                  title="방문자 데이터를 불러오지 못했습니다."
-                  detail={`${seriesError} 잠시 후 다시 선택하거나 새로고침하십시오.`}
-                />
+            <>
+              <div className="card">
+                <div className="card__body">
+                  <EmptyState
+                    title="방문자 데이터를 불러오지 못했습니다."
+                    detail={`${seriesError} 잠시 후 다시 선택하거나 새로고침하십시오.`}
+                  />
+                </div>
               </div>
-            </div>
+              {mapSection}
+            </>
           ) : !selected || !forecast || !report || !brief ? (
-            <div className="card">
-              <div className="card__body">
-                <EmptyState
-                  detail={
-                    selected
-                      ? `${selected.signguNm}의 일별 방문자 데이터가 100일 미만입니다. 계절성과 요일 주기를 학습할 표본이 모자라, 근거 없는 수치를 만들어내는 대신 예측을 제공하지 않습니다.`
-                      : '좌측에서 담당 축제를 선택하십시오.'
-                  }
-                />
+            <>
+              <div className="card">
+                <div className="card__body">
+                  <EmptyState
+                    detail={
+                      selected
+                        ? `${selected.signguNm}의 일별 방문자 데이터가 100일 미만입니다. 계절성과 요일 주기를 학습할 표본이 모자라, 근거 없는 수치를 만들어내는 대신 예측을 제공하지 않습니다.`
+                        : '좌측에서 담당 축제를 선택하십시오.'
+                    }
+                  />
+                </div>
               </div>
-            </div>
+              {mapSection}
+            </>
           ) : (
             <>
               <section className="card">
@@ -377,17 +430,23 @@ export default function App() {
                 <div className="notice">
                   <svg className="notice__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                     <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.8" />
-                    <path d="M10 9.4v4.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                    <path
+                      d="M10 9.4v4.8"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
                     <circle cx="10" cy="6.2" r="1" fill="currentColor" />
                   </svg>
                   <div>
                     <p className="notice__title">이 축제는 추가 유입이 확인되지 않았습니다</p>
                     <p className="notice__body">
                       공사가 제공하는 방문자 데이터는 <strong>시군구 단위</strong>입니다.{' '}
-                      {selected.signguNm}처럼 평상시 방문 규모가 큰 지역에서는 중소규모 축제의
-                      유입이 일별 변동폭 안에 묻혀 통계적으로 분리되지 않습니다. 근거 없는 숫자를
-                      만들어내는 대신 검출되지 않았다는 사실을 그대로 표시합니다. 축제장 단위 해상도는
-                      티맵 관심지점 데이터 연계로 확보할 수 있으며 발전 과제로 두고 있습니다.
+                      {selected.signguNm}
+                      처럼 평상시 방문 규모가 큰 지역에서는 중소규모 축제의 유입이 일별 변동폭 안에
+                      묻혀 통계적으로 분리되지 않습니다. 근거 없는 숫자를 만들어내는 대신 검출되지
+                      않았다는 사실을 그대로 표시합니다. 축제장 단위 해상도는 티맵 관심지점 데이터
+                      연계로 확보할 수 있으며 발전 과제로 두고 있습니다.
                     </p>
                   </div>
                 </div>
@@ -398,7 +457,12 @@ export default function App() {
                   <div className="card__head-row">
                     <h2 className="card__title">일별 방문객 예측</h2>
                     <SourcesButton
-                      onClick={() => setSources({ title: '일별 방문객 예측', scope: 'forecast' })}
+                      onClick={() =>
+                        setSources({
+                          title: '일별 방문객 예측',
+                          scope: 'forecast',
+                        })
+                      }
                     />
                   </div>
                   <p className="card__sub">
@@ -432,8 +496,9 @@ export default function App() {
                       />
                     </div>
                     <p className="card__sub">
-                      방문자 데이터는 시군구 단위라 큰 도시에서는 축제 신호가 묻힙니다. 축제명 검색량은
-                      그 축제만의 신호라 희석되지 않아, 방문으로 드러나기 전의 관심을 먼저 보여줍니다.
+                      방문자 데이터는 시군구 단위라 큰 도시에서는 축제 신호가 묻힙니다. 축제명
+                      검색량은 그 축제만의 신호라 희석되지 않아, 방문으로 드러나기 전의 관심을 먼저
+                      보여줍니다.
                     </p>
                   </div>
                   <div className="card__body">
@@ -441,7 +506,9 @@ export default function App() {
                       {trend.liftoffDday != null && (
                         <div className="trend-stat">
                           <p className="trend-stat__label">작년 검색 급증 시점</p>
-                          <p className="trend-stat__value">개막 {Math.abs(trend.liftoffDday)}일 전</p>
+                          <p className="trend-stat__value">
+                            개막 {Math.abs(trend.liftoffDday)}일 전
+                          </p>
                           <p className="trend-stat__note">
                             홍보 집행은 이보다 앞선 {Math.abs(trend.liftoffDday) + 7}일 전이 적기
                           </p>
@@ -492,7 +559,12 @@ export default function App() {
                 <div className="notice">
                   <svg className="notice__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                     <circle cx="9" cy="9" r="6" stroke="currentColor" strokeWidth="1.8" />
-                    <path d="M13.5 13.5L18 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                    <path
+                      d="M13.5 13.5L18 18"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
                   </svg>
                   <div>
                     <p className="notice__title">검색 관심도를 분석할 만큼의 데이터가 없습니다</p>
@@ -512,7 +584,12 @@ export default function App() {
                   <div className="card__head-row">
                     <h2 className="card__title">일자별 혼잡도</h2>
                     <SourcesButton
-                      onClick={() => setSources({ title: '일자별 혼잡도', scope: 'congestion' })}
+                      onClick={() =>
+                        setSources({
+                          title: '일자별 혼잡도',
+                          scope: 'congestion',
+                        })
+                      }
                     />
                   </div>
                   <p className="card__sub">
@@ -541,8 +618,9 @@ export default function App() {
                       ) : (
                         <>
                           비워두면 과거 2년 실적의 상위 1%(
-                          <strong>{manCount(forecast.estimatedCapacity)} 명</strong>)를 100%로
-                          씁니다. 주차·화장실·셔틀 기준 실제 수용 인원을 아신다면 입력하십시오.
+                          <strong>{manCount(forecast.estimatedCapacity)} 명</strong>
+                          )를 100%로 씁니다. 주차·화장실·셔틀 기준 실제 수용 인원을 아신다면
+                          입력하십시오.
                         </>
                       )}
                     </p>
@@ -560,7 +638,12 @@ export default function App() {
                       <div className="card__head-row">
                         <h2 className="card__title">예산 · 인프라 배분 리포트</h2>
                         <SourcesButton
-                          onClick={() => setSources({ title: '예산 · 인프라 배분', scope: 'budget' })}
+                          onClick={() =>
+                            setSources({
+                              title: '예산 · 인프라 배분',
+                              scope: 'budget',
+                            })
+                          }
                         />
                       </div>
                       <p className="card__sub">예측치를 실무 의사결정 단위로 옮깁니다.</p>
@@ -602,6 +685,8 @@ export default function App() {
                   <ActionReport report={report} />
                 </div>
               </section>
+
+              {mapSection}
 
               {backtest && (
                 <section className="card" id="accuracy">

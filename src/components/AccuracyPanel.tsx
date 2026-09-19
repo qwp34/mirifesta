@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { Backtest, BacktestRow } from '../types'
 
 /**
@@ -8,6 +9,13 @@ import type { Backtest, BacktestRow } from '../types'
  * 담당자가 "이 모델은 이 축제의 피크를 낮게 잡는다"를 알고 보면,
  * 같은 숫자라도 안전하게 쓸 수 있다.
  */
+
+/** backtest.json 이 중앙값을 안 실어 왔더라도 행이 있으면 여기서 구한다 */
+function median(xs: number[]): number | null {
+  if (xs.length === 0) return null
+  const s = [...xs].sort((a, b) => a - b)
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
+}
 
 function pct(v: number | null | undefined, digits = 1): string {
   return v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(digits)}%`
@@ -47,6 +55,25 @@ export function AccuracyPanel({
 }) {
   const mine = backtest.rows.find((r) => r.festival === festivalTitle)
   const rows = [...backtest.rows].sort((a, b) => a.mapeModel - b.mapeModel)
+  const medModel = backtest.mapeModelMedian ?? median(backtest.rows.map((r) => r.mapeModel))
+  const medFlat = backtest.mapeFlatMedian ?? median(backtest.rows.map((r) => r.mapeFlat))
+  const medPrev =
+    backtest.mapeLastYearMedian ??
+    median(backtest.rows.filter((r) => r.mapeLastYear != null).map((r) => r.mapeLastYear as number))
+  // 표본이 몇 건 안 되면 평균과 중앙값이 거의 같아 굳이 둘 다 적을 이유가 없다
+  const hasMedian = backtest.rows.length >= 20 && medModel != null
+
+  // 표가 179행이면 선택한 축제의 행이 화면 밖에 있기 십상이다.
+  // 축제를 바꿀 때마다 그 행이 보이는 위치로 표 안쪽 스크롤만 옮긴다 (페이지 전체는 건드리지 않는다).
+  const scrollRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = scrollRef.current
+    const row = box?.querySelector<HTMLTableRowElement>('tr[aria-current="true"]')
+    if (!box || !row) return
+    const head = box.querySelector<HTMLElement>('thead')?.offsetHeight ?? 0
+    const target = row.offsetTop - head - (box.clientHeight - row.offsetHeight) / 2
+    box.scrollTop = Math.max(0, target)
+  }, [festivalTitle, rows.length])
 
   return (
     <div>
@@ -56,21 +83,27 @@ export function AccuracyPanel({
         <div className="accuracy__score accuracy__score--main">
           <span className="accuracy__label">미리페스타</span>
           <strong>{pct(backtest.mapeModel)}</strong>
-          <span className="accuracy__sub">일별 평균 오차</span>
+          <span className="accuracy__sub">
+            일별 평균 오차{hasMedian && ` · 중앙값 ${pct(medModel)}`}
+          </span>
         </div>
         <div className="accuracy__score">
           <span className="accuracy__label">축제 효과 미반영</span>
           <strong>{pct(backtest.mapeFlat)}</strong>
-          <span className="accuracy__sub">평소 수요만 사용</span>
+          <span className="accuracy__sub">
+            평소 수요만 사용{hasMedian && ` · 중앙값 ${pct(medFlat)}`}
+          </span>
         </div>
         <div className="accuracy__score">
           <span className="accuracy__label">작년만큼 어림</span>
           <strong>{pct(backtest.mapeLastYear)}</strong>
-          <span className="accuracy__sub">전년 실측 그대로</span>
+          <span className="accuracy__sub">
+            전년 실측 그대로{hasMedian && ` · 중앙값 ${pct(medPrev)}`}
+          </span>
         </div>
       </div>
 
-      <div style={{ maxHeight: 320, overflowY: 'auto', marginTop: 18 }}>
+      <div ref={scrollRef} style={{ maxHeight: 320, overflowY: 'auto', marginTop: 18 }}>
         <table className="table">
           <thead>
             <tr>
@@ -104,16 +137,20 @@ export function AccuracyPanel({
 
       <ul className="method method__list">
         <li>
-          검증 방법 — 축제 <strong>개막 전일</strong>에서 데이터를 잘라내고, 화면과 동일한 모델로
-          그 축제를 예측한 뒤 실측과 대조 (미래 데이터 미사용)
+          검증 방법 — 축제 <strong>개막 전일</strong>에서 데이터를 잘라내고, 화면과 동일한 모델로 그
+          축제를 예측한 뒤 실측과 대조 (미래 데이터 미사용)
         </li>
-        <li>평균 오차 — 일별 예측의 평균 절대 백분율 오차(MAPE). 낮을수록 정확</li>
+        <li>
+          평균 오차 — 일별 예측의 평균 절대 백분율 오차(MAPE). 낮을수록 정확.
+          {hasMedian &&
+            ' 중앙값을 함께 적은 이유는 표본 1건짜리 축제의 큰 오차가 평균을 끌어올리기 때문'}
+        </li>
         <li>
           피크 오차 — 가장 붐빈 날의 예측 대비 실측. <strong>음수는 과소예측</strong>
         </li>
         <li>
           한계 — 보유 방문자 데이터가 3년치라 축제별 과거 개최분이 1~2회입니다. 축제 증폭 배수의
-          표본이 얇아 참고치로 읽어야 합니다
+          표본이 얇아 참고치로 읽어야 합니다. 검증 대상 {backtest.festivals}건
         </li>
       </ul>
     </div>

@@ -91,18 +91,21 @@ export function FestivalPicker({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls="festival-list"
+          /* 목록을 펼치면 이 막대는 '닫기' 역할만 남는다.
+             아래 목록 첫 줄에 같은 축제가 다시 나오므로, 요약을 겹쳐 보이게 두지 않는다. */
+          aria-label={open ? '축제 목록 닫기' : '담당 축제 변경'}
         >
           <span className="picker__current-main">
             <span className="picker__current-name">
               {selected?.title ?? "축제를 선택하세요"}
             </span>
-            {selected && (
+            {selected && !open && (
               <span className="picker__meta">
                 {selected.signguNm} · {formatKorean(selected.start)}~
                 {formatKorean(selected.end)}
               </span>
             )}
-            {selectedId && summaryOf(selectedId) !== "" && (
+            {selectedId && !open && summaryOf(selectedId) !== "" && (
               <span
                 className={`picker__uplift${
                   selectedForecast &&

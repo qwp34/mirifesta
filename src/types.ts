@@ -159,5 +159,9 @@ export interface Backtest {
   mapeFlat: number
   mapeDecomposition: number
   mapeLastYear: number | null
+  /** 중앙값 — 구버전 backtest.json 에는 없을 수 있다 */
+  mapeModelMedian?: number
+  mapeFlatMedian?: number
+  mapeLastYearMedian?: number | null
   rows: BacktestRow[]
 }

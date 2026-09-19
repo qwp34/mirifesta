@@ -29,8 +29,15 @@ const OUT = join(ROOT, 'public', 'data', 'tuning.json')
 const LAMBDAS = [0.1, 0.3, 1.0, 3.0, 10.0, 30.0]
 const SHRINKS = [0, 0.5, 1, 2, 4]
 
-/** 기본값보다 이만큼(%) 이상 나아야 채택한다 — 7건짜리 표본의 우연을 걸러낸다 */
+/** 기본값보다 이만큼(%) 이상 나아야 채택한다 — 작은 표본의 우연을 걸러낸다 */
 const ADOPT_MARGIN = 3
+/**
+ * 피크 편향은 이만큼(%p) 이상 나빠지면 안 된다.
+ * 평균오차가 조금 줄어도 피크를 더 낮게 잡게 된다면, 혼잡·안전 판단에 쓰는 도구로서는 손해다.
+ * 179건 격자 탐색에서 λ=3·K=1이 평균오차를 12.77→12.15%로 줄였지만
+ * 피크 편향은 −3.5→−6.0%로 커졌다. 그 조합은 채택하지 않았다.
+ */
+const PEAK_BIAS_TOLERANCE = 2
 
 if (!existsSync(BUNDLE)) {
   console.error(`✗ ${BUNDLE} 이 없습니다.`)
@@ -93,7 +100,9 @@ if (cases.length === 0) {
 }
 
 console.log(`\n채점 대상 ${cases.length}건`)
-console.log(`격자 ${LAMBDAS.length} × ${SHRINKS.length} = ${LAMBDAS.length * SHRINKS.length}개 조합\n`)
+console.log(
+  `격자 ${LAMBDAS.length} × ${SHRINKS.length} = ${LAMBDAS.length * SHRINKS.length}개 조합\n`,
+)
 
 function score(lambda: number, shrinkK: number): { mape: number; peakBias: number } {
   let sum = 0
@@ -121,7 +130,12 @@ function score(lambda: number, shrinkK: number): { mape: number; peakBias: numbe
   return { mape: (sum / n) * 100, peakBias: (biasSum / cases.length) * 100 }
 }
 
-const results: { lambda: number; shrinkK: number; mape: number; peakBias: number }[] = []
+const results: {
+  lambda: number
+  shrinkK: number
+  mape: number
+  peakBias: number
+}[] = []
 for (const lambda of LAMBDAS) {
   for (const shrinkK of SHRINKS) {
     const { mape, peakBias } = score(lambda, shrinkK)
@@ -153,8 +167,18 @@ console.log(`현재 기본값 λ=1.0 K=0 → ${base.mape.toFixed(2)}%`)
 console.log(`격자 최적   λ=${best.lambda} K=${best.shrinkK} → ${best.mape.toFixed(2)}%`)
 console.log(`개선폭 ${gain.toFixed(1)}%`)
 
-if (gain >= ADOPT_MARGIN) {
-  console.log(`\n✓ 채택 권고 — 개선폭이 기준(${ADOPT_MARGIN}%)을 넘습니다.`)
+const biasWorsened = base.peakBias - best.peakBias > PEAK_BIAS_TOLERANCE
+console.log(`피크 편향 ${base.peakBias.toFixed(1)}% → ${best.peakBias.toFixed(1)}%`)
+
+if (gain >= ADOPT_MARGIN && biasWorsened) {
+  console.log(
+    `\n· 기본값 유지 권고 — 평균오차는 줄지만 피크를 ${(base.peakBias - best.peakBias).toFixed(1)}%p 더 낮게 잡습니다.`,
+  )
+  console.log(`  혼잡·안전 판단에 쓰는 예측이라 피크 과소예측 쪽으로는 바꾸지 않습니다.`)
+} else if (gain >= ADOPT_MARGIN) {
+  console.log(
+    `\n✓ 채택 권고 — 개선폭이 기준(${ADOPT_MARGIN}%)을 넘고 피크 편향도 나빠지지 않았습니다.`,
+  )
   console.log(`  src/lib/model-ridge.ts 의 DEFAULT_LAMBDA 를 ${best.lambda} 로,`)
   console.log(`  src/lib/forecast.ts 의 DEFAULT_SHRINK_K 를 ${best.shrinkK} 로 바꾸십시오.`)
 } else {
@@ -164,6 +188,16 @@ if (gain >= ADOPT_MARGIN) {
 
 writeFileSync(
   OUT,
-  JSON.stringify({ generatedAt: new Date().toISOString(), cases: cases.length, base, best, results }, null, 2),
+  JSON.stringify(
+    {
+      generatedAt: new Date().toISOString(),
+      cases: cases.length,
+      base,
+      best,
+      results,
+    },
+    null,
+    2,
+  ),
 )
 console.log(`\n✓ 저장 → ${OUT}`)
