@@ -32,8 +32,8 @@ function AdvisoryIcon({ level }: { level: AdvisoryLevel }) {
 const LEVEL_TEXT: Record<string, string> = {
   low: '여유',
   normal: '보통',
-  high: '혼잡',
-  critical: '한계 초과',
+  high: '주의',
+  critical: '위험',
 }
 
 export function ActionReport({ report }: { report: Report }) {
@@ -76,7 +76,7 @@ export function ActionReport({ report }: { report: Report }) {
             <thead>
               <tr>
                 <th>일자</th>
-                <th>축제 순증</th>
+                <th>추가 방문객</th>
                 <th>배치 비율</th>
                 <th>안전요원</th>
                 <th>상태</th>

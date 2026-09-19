@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { DataBundle, Forecast } from './types'
 import { buildForecast, isUpliftDetected } from './lib/forecast'
-import { buildReport } from './lib/report'
+import { buildReport, buildBrief } from './lib/report'
+import { BriefPanel } from './components/BriefPanel'
 import { analyzeTrend } from './lib/trends'
 import { TrendPanel } from './components/TrendPanel'
 import { formatKoreanFull } from './lib/date'
@@ -148,6 +149,8 @@ export default function App() {
                 </div>
               </section>
 
+              <BriefPanel brief={buildBrief(forecast, report)} />
+
               <KpiRow forecast={forecast} />
 
               {!isUpliftDetected(forecast) && (
@@ -158,7 +161,7 @@ export default function App() {
                     <circle cx="10" cy="6.2" r="1" fill="currentColor" />
                   </svg>
                   <div>
-                    <p className="notice__title">이 축제는 증폭이 검출되지 않았습니다</p>
+                    <p className="notice__title">이 축제는 추가 유입이 확인되지 않았습니다</p>
                     <p className="notice__body">
                       공사가 제공하는 방문자 데이터는 <strong>시군구 단위</strong>입니다.{' '}
                       {selected.signguNm}처럼 평상시 방문 규모가 큰 지역에서는 중소규모 축제의
@@ -181,9 +184,9 @@ export default function App() {
                 <div className="card__body">
                   <ForecastChart forecast={forecast} />
                   <p className="method">
-                    예측 = 평상시 기대값(수준 × 요일지수 × 월지수 × 연추세) × (1 + (증폭배수 − 1) ×
-                    기간가중). 증폭배수 <strong>{forecast.upliftFactor.toFixed(2)}배</strong> —{' '}
-                    {forecast.upliftBasis}
+                    예측 = 축제가 없을 때의 예상 방문(요일·월 패턴 × 연간 추세) × (1 + (평소 대비
+                    배수 − 1) × 기간 가중). 평소 대비{' '}
+                    <strong>{forecast.upliftFactor.toFixed(2)}배</strong> — {forecast.upliftBasis}
                   </p>
                 </div>
               </section>

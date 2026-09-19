@@ -4,8 +4,8 @@ import { DOW_LABEL } from '../lib/date'
 const LEVEL_LABEL: Record<CongestionLevel, string> = {
   low: '여유',
   normal: '보통',
-  high: '혼잡',
-  critical: '한계 초과',
+  high: '주의',
+  critical: '위험',
 }
 
 export function CongestionCalendar({ days }: { days: ForecastDay[] }) {

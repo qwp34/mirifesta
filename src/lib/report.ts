@@ -36,6 +36,20 @@ export interface BudgetLine {
   note: string
 }
 
+export interface BriefLine {
+  kind: 'risk' | 'action' | 'advice'
+  text: string
+}
+
+export interface Brief {
+  /** 한 줄 판정 */
+  verdict: string
+  level: AdvisoryLevel
+  lines: BriefLine[]
+  /** LLM이 생성한 문장이면 true — 출처를 화면에 정직하게 표기하기 위함 */
+  generated: boolean
+}
+
 export interface ActionReport {
   headline: string
   summary: string
@@ -125,7 +139,7 @@ export function buildReport(
     advisories.push({
       level: 'critical',
       title: `${shown}${more} 수용 한계 초과 예상`,
-      body: `해당 일자 예상 방문객이 과거 2년간 이 지역이 실제로 겪은 최대 부하(일 ${forecast.capacity.toLocaleString('ko-KR')}명)를 넘어섭니다. 시간대별 사전 예약제 도입, 입장 인원 구간 분산, 인근 주차장 연계 셔틀 증차를 함께 검토해야 합니다.`,
+      body: `해당 일자 예상 방문객이 과거 2년간 이 지역이 실제로 감당해 본 최대 수준(일 ${forecast.capacity.toLocaleString('ko-KR')}명)을 넘어섭니다. 시간대별 사전 예약제 도입, 입장 인원 구간 분산, 인근 주차장 연계 셔틀 증차를 함께 검토해야 합니다.`,
     })
   } else if (riskDays.length > 0) {
     const list = riskDays.map((d) => formatKorean(d.d)).join(', ')
@@ -172,16 +186,85 @@ export function buildReport(
   }
 
   const peakLabel = formatKoreanFull(forecast.peak.d)
-  const headline = `${forecast.festival.title} — 축제 순증 방문객 ${forecast.upliftVisitors.toLocaleString('ko-KR')}명`
+  const headline = `${forecast.festival.title} — 예상 추가 방문객 ${forecast.upliftVisitors.toLocaleString('ko-KR')}명`
   const summary =
-    `${forecast.festival.signguNm}의 평상시 방문 수요 위에 축제로 ${forecast.upliftFactor.toFixed(2)}배의 ` +
-    `증폭이 예상됩니다. 최대 혼잡일은 ${peakLabel}로, 이날 시군구 전체 외지인 방문은 ` +
-    `${forecast.peak.predicted.toLocaleString('ko-KR')}명(이 중 축제 기인 ` +
-    `${forecast.peak.attributable.toLocaleString('ko-KR')}명)이며 과거 2년 최대 부하 대비 ` +
+    `${forecast.festival.signguNm}의 평소 방문 수요 위에 축제로 ${forecast.upliftFactor.toFixed(2)}배의 ` +
+    `방문이 예상됩니다. 가장 붐비는 날은 ${peakLabel}로, 이날 시군구 전체 외지인 방문은 ` +
+    `${forecast.peak.predicted.toLocaleString('ko-KR')}명(이 중 축제로 인한 추가 방문 ` +
+    `${forecast.peak.attributable.toLocaleString('ko-KR')}명)이며 과거 최대 수용 실적 대비 ` +
     `${forecast.peak.congestion}% 수준입니다. ` +
     `확정 예산 ${won(totalBudget)}을 아래 비율로 배분할 것을 권고합니다.`
 
   return { headline, summary, staffPeak, staffDays, budgetLines, advisories }
+}
+
+/**
+ * 실무자가 결재 문서에 그대로 옮길 수 있는 세 줄 브리핑.
+ *
+ * 그래프를 읽을 시간이 없는 사람에게는 이 세 줄이 서비스의 전부다.
+ * 위험 → 조치 → 권고 순서로 고정해, 읽는 사람이 매번 같은 자리에서
+ * 같은 종류의 정보를 찾을 수 있게 한다.
+ */
+export function buildBrief(forecast: Forecast, report: ActionReport): Brief {
+  const peak = forecast.peak
+  const lines: BriefLine[] = []
+
+  const level: AdvisoryLevel =
+    peak.level === 'critical'
+      ? 'critical'
+      : peak.level === 'high'
+        ? 'serious'
+        : peak.level === 'normal'
+          ? 'warning'
+          : 'good'
+
+  const verdict =
+    peak.level === 'critical'
+      ? `${formatKorean(peak.d)} 수용 한계 초과 — 사전 분산 대책이 필요합니다`
+      : peak.level === 'high'
+        ? `${formatKorean(peak.d)} 혼잡 집중 — 인력 증원이 필요합니다`
+        : peak.level === 'normal'
+          ? '기존 운영 규모로 대응 가능한 수준입니다'
+          : '여유 있는 수요 — 집객 강화를 검토할 수 있습니다'
+
+  // ① 위험
+  const critCount = report.staffDays.filter((s) => s.level === 'critical').length
+  lines.push({
+    kind: 'risk',
+    text:
+      `${formatKoreanFull(peak.d)} 방문객 ${peak.predicted.toLocaleString('ko-KR')}명으로 최대치를 찍습니다. ` +
+      `과거 2년 최대 부하(일 ${forecast.capacity.toLocaleString('ko-KR')}명)의 ${peak.congestion}% 수준이며, ` +
+      (critCount > 0
+        ? `축제 기간 중 ${critCount}일이 한계를 넘어섭니다.`
+        : '한계를 넘는 날은 없습니다.'),
+  })
+
+  // ② 조치
+  const minStaff = Math.min(...report.staffDays.map((s) => s.staff))
+  const safety = report.budgetLines.find((b) => b.item.includes('안전'))
+  lines.push({
+    kind: 'action',
+    text:
+      `가장 붐비는 날 안전요원 ${report.staffPeak}명을 배치하고 한산한 날은 ${minStaff}명으로 줄여 ` +
+      `인력을 일자별로 차등 운용하십시오. ` +
+      (safety
+        ? `예산은 안전관리에 ${Math.round(safety.ratio * 100)}%(${won(safety.amount)}) 배정을 권고합니다.`
+        : ''),
+  })
+
+  // ③ 권고 — 위험 줄에서 이미 다룬 혼잡 경고는 빼고, 새로운 정보를 주는 것을 고른다
+  const fresh =
+    report.advisories.find((a) => a.level === 'warning') ??
+    report.advisories.find((a) => a.level === 'serious') ??
+    report.advisories.find((a) => a.level === 'good')
+  lines.push({
+    kind: 'advice',
+    text: fresh
+      ? `${fresh.title} — ${fresh.body}`
+      : '이 밖에 특이 리스크는 관측되지 않았습니다. 계획대로 운영하되 개막 직전 방문 추이를 재확인하십시오.',
+  })
+
+  return { verdict, level, lines, generated: false }
 }
 
 function sum(xs: number[]): number {

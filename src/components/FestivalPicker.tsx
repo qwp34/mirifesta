@@ -69,8 +69,8 @@ export function FestivalPicker({ festivals, forecasts, selectedId, onSelect }: P
                       {fc == null
                         ? '데이터 없음'
                         : detected
-                          ? `증폭 ${fc.upliftFactor.toFixed(2)}배 · 순증 ${fc.upliftVisitors.toLocaleString('ko-KR')}명`
-                          : '증폭 미검출'}
+                          ? `평소 대비 ${fc.upliftFactor.toFixed(2)}배 · 추가 ${fc.upliftVisitors.toLocaleString('ko-KR')}명`
+                          : '추가 유입 미확인'}
                     </span>
                   </button>
                 </li>

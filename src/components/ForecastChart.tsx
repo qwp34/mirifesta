@@ -226,26 +226,62 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
           </text>
         )}
 
-        {/* 피크 표시 */}
-        <circle
-          cx={x(peakIdx)}
-          cy={y(days[peakIdx].predicted)}
-          r="5"
-          fill="var(--series-mirifesta)"
-          stroke="var(--surface)"
-          strokeWidth="2"
-        />
-        <text
-          x={x(peakIdx)}
-          y={y(days[peakIdx].predicted) - 13}
-          textAnchor="middle"
-          fontSize="11.5"
-          fontWeight="700"
-          fill="var(--text-primary)"
-          style={{ fontVariantNumeric: 'tabular-nums' }}
-        >
-          {days[peakIdx].predicted.toLocaleString('ko-KR')}명
-        </text>
+        {/* 피크 표시 — 혼잡 등급을 색으로 함께 알린다 */}
+        {(() => {
+          const lv = days[peakIdx].level
+          const tone =
+            lv === 'critical'
+              ? 'var(--critical)'
+              : lv === 'high'
+                ? 'var(--serious)'
+                : lv === 'normal'
+                  ? 'var(--warning)'
+                  : 'var(--good)'
+          return (
+            <>
+              <circle
+                cx={x(peakIdx)}
+                cy={y(days[peakIdx].predicted)}
+                r="9"
+                fill={tone}
+                opacity="0.22"
+              />
+              <circle
+                cx={x(peakIdx)}
+                cy={y(days[peakIdx].predicted)}
+                r="5"
+                fill={tone}
+                stroke="var(--surface)"
+                strokeWidth="2"
+              />
+              <text
+                x={x(peakIdx)}
+                y={y(days[peakIdx].predicted) - 17}
+                textAnchor="middle"
+                fontSize="11.5"
+                fontWeight="700"
+                fill="var(--text-primary)"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {days[peakIdx].predicted.toLocaleString('ko-KR')}명
+              </text>
+              <text
+                x={x(peakIdx)}
+                y={y(days[peakIdx].predicted) - 30}
+                textAnchor="middle"
+                fontSize="11"
+                fontWeight="700"
+                fill={tone}
+              >
+                {lv === 'critical'
+                  ? `위험 ${days[peakIdx].congestion}%`
+                  : lv === 'high'
+                    ? `주의 ${days[peakIdx].congestion}%`
+                    : `${days[peakIdx].congestion}%`}
+              </text>
+            </>
+          )
+        })()}
 
         {/* 크로스헤어 */}
         {hovered && (
