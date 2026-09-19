@@ -47,9 +47,21 @@ if (!GEMINI_KEY && !OPENAI_KEY) {
   process.exit(1)
 }
 
-const GEMINI_MODELS = [process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(
-  Boolean,
-) as string[]
+/**
+ * 구글은 구형 모델을 주기적으로 내린다. 버전을 박아두면 몇 달 뒤 404가 난다.
+ * 그래서 별칭(`gemini-flash-latest`)을 먼저 쓰고, 그게 막히면 구체적인 버전으로 내려간다.
+ */
+const GEMINI_MODELS = [
+  process.env.GEMINI_MODEL,
+  // lite 를 먼저 둔다. 수치를 문장으로 옮기는 가벼운 작업이라 성능은 충분하고,
+  // 수요가 몰리는 주력 모델보다 503(과부하)에 훨씬 덜 걸린다.
+  'gemini-flash-lite-latest',
+  'gemini-flash-latest',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+].filter(Boolean) as string[]
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const OPENAI_MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini'
 
 let usedModel = ''
@@ -57,35 +69,71 @@ let calls = 0
 
 /* ── 모델 호출 ─────────────────────────────────────── */
 
+/** 한 번 성공한 모델은 기억해 두고 이후 호출에서 바로 쓴다 */
+let resolvedModel: string | null = null
+
+/** 503(과부하)·429(한도)는 잠시 뒤 풀리는 일시적 오류다. 기다렸다 다시 친다. */
+const RETRY_DELAYS = [1_500, 4_000, 9_000]
+
 async function callGemini(prompt: string): Promise<string> {
-  let lastErr: Error | null = null
-  for (const model of GEMINI_MODELS) {
-    try {
-      calls++
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.3, responseMimeType: 'application/json' },
-          }),
-        },
-      )
-      const text = await res.text()
-      if (!res.ok) throw new Error(`HTTP ${res.status} — ${text.slice(0, 200)}`)
-      const json = JSON.parse(text)
-      const out = json?.candidates?.[0]?.content?.parts?.[0]?.text
-      if (!out) throw new Error('빈 응답')
-      usedModel = model
-      return out
-    } catch (err) {
-      lastErr = err as Error
-      // 모델명이 틀린 경우 다음 후보로
+  const errors: string[] = []
+
+  for (const model of resolvedModel ? [resolvedModel] : GEMINI_MODELS) {
+    let transient = ''
+
+    for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
+      try {
+        calls++
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.3, responseMimeType: 'application/json' },
+            }),
+          },
+        )
+        const text = await res.text()
+
+        if (res.status === 503 || res.status === 429) {
+          transient = `HTTP ${res.status} (과부하) — ${RETRY_DELAYS.length + 1}회 시도 모두 실패`
+          if (attempt < RETRY_DELAYS.length) {
+            process.stdout.write(`\r    ${model} 과부하, ${RETRY_DELAYS[attempt] / 1000}초 후 재시도…   `)
+            await sleep(RETRY_DELAYS[attempt])
+            continue
+          }
+          throw new Error(transient)
+        }
+
+        if (!res.ok) throw new Error(`HTTP ${res.status} — ${text.slice(0, 160)}`)
+
+        const json = JSON.parse(text)
+        const out = json?.candidates?.[0]?.content?.parts?.[0]?.text
+        if (!out) throw new Error('빈 응답')
+
+        process.stdout.write('\r' + ' '.repeat(60) + '\r')
+        usedModel = model
+        resolvedModel = model
+        return out
+      } catch (err) {
+        const msg = (err as Error).message
+        // 일시적 오류가 아니면 재시도해도 소용없으니 바로 다음 모델로
+        if (!msg.includes('과부하')) {
+          errors.push(`${model}: ${msg.replace(/\s+/g, ' ').slice(0, 110)}`)
+          break
+        }
+        if (attempt >= RETRY_DELAYS.length) {
+          errors.push(`${model}: ${msg}`)
+          break
+        }
+      }
     }
   }
-  throw lastErr ?? new Error('Gemini 호출 실패')
+
+  process.stdout.write('\r' + ' '.repeat(60) + '\r')
+  throw new Error(`모든 모델 실패\n      ${errors.join('\n      ')}`)
 }
 
 async function callOpenAI(prompt: string): Promise<string> {
