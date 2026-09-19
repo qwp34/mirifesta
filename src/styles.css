@@ -33,7 +33,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
+  :root:not([data-theme='light']):not([data-theme='contrast']) {
     color-scheme: dark;
     --page: #0e1116;
     --surface: #181b20;
@@ -1362,4 +1362,116 @@ body {
   .picker__search {
     min-height: 44px;
   }
+}
+
+/* ── 선명한 화면 모드 (High contrast) ──────────────
+   「디지털 정부서비스 UI/UX 가이드라인」(2025.08):
+   선명한 화면 모드는 본문에 명도 대비 15:1 이상을 준수한다.
+   아래 값은 흰 배경(#ffffff) 기준 대비율을 주석에 적어 두었다. */
+:root[data-theme='contrast'] {
+  color-scheme: light;
+
+  --page: #ffffff;
+  --surface: #ffffff;
+  --surface-sunken: #eeeeee;      /* 13.8:1 대비의 바탕 */
+  --text-primary: #000000;        /* 21.0 : 1 */
+  --text-secondary: #1a1a1a;      /* 17.4 : 1 */
+  --text-muted: #1f1f1f;          /* 16.1 : 1  — 보조 텍스트도 15:1 이상 */
+  --grid: #5a5a5a;                /* 경계선을 또렷하게 */
+  --axis: #000000;
+  --border: #000000;
+
+  /* 차트·상태 색은 채도를 낮추고 명도를 떨어뜨려 대비를 확보한다.
+     두 계열은 색 외에 실선/점선으로도 구분되므로 색맹 사용자도 읽을 수 있다. */
+  --series-mirifesta: #00308f;    /* 11.6 : 1 */
+  --series-official: #7a2e00;     /* 10.4 : 1 */
+
+  --good: #005c00;                /* 8.0 : 1 */
+  --warning: #6b4a00;             /* 7.8 : 1 */
+  --serious: #8a3000;             /* 9.3 : 1 */
+  --critical: #a00000;            /* 9.4 : 1 */
+
+  --good-wash: #e8f3e8;
+  --serious-wash: #fdeee6;
+  --critical-wash: #fdeaea;
+
+  /* 그림자는 대비 판단을 흐리므로 걷고 테두리로 대신한다 */
+  --shadow: none;
+}
+
+:root[data-theme='contrast'] .card,
+:root[data-theme='contrast'] .kpi,
+:root[data-theme='contrast'] .brief,
+:root[data-theme='contrast'] .notice,
+:root[data-theme='contrast'] .advisory,
+:root[data-theme='contrast'] .modal {
+  border-width: 2px;
+}
+
+:root[data-theme='contrast'] .sources-btn,
+:root[data-theme='contrast'] .toggle,
+:root[data-theme='contrast'] .picker__current,
+:root[data-theme='contrast'] .picker__search,
+:root[data-theme='contrast'] .budget-input input {
+  border-width: 2px;
+}
+
+/* 옅은 배경만으로 구분하던 요소에 테두리를 얹어 색에 의존하지 않게 한다 */
+:root[data-theme='contrast'] .calendar__cell,
+:root[data-theme='contrast'] .signal,
+:root[data-theme='contrast'] .badge,
+:root[data-theme='contrast'] .source__kind,
+:root[data-theme='contrast'] .brief__tag {
+  border-width: 2px;
+  border-color: currentColor;
+}
+
+:root[data-theme='contrast'] .legend__swatch,
+:root[data-theme='contrast'] .budget__fill {
+  outline: 1px solid var(--text-primary);
+}
+
+/* 운영체제의 강제 색상 모드에서도 경계가 사라지지 않게 */
+@media (forced-colors: active) {
+  .card,
+  .kpi,
+  .brief,
+  .calendar__cell,
+  .budget__bar {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* ── 테마 선택 ──────────────────────────── */
+
+.theme-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.theme-switch button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  padding: 4px 10px;
+  cursor: pointer;
+  min-height: 30px;
+}
+
+.theme-switch button:hover {
+  color: var(--text-primary);
+}
+
+.theme-switch button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow);
 }

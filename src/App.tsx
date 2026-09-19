@@ -22,12 +22,23 @@ export default function App() {
   const [bundle, setBundle] = useState<DataBundle | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState('')
-  const [budgetEok, setBudgetEok] = useState(DEFAULT_BUDGET / 100_000_000)
-  const [staffPer1000, setStaffPer1000] = useState(DEFAULT_STAFF_PER_1000)
+  // 입력 필드는 문자열로 들고 있는다. 숫자로 강제하면 지우는 순간 기본값이 되살아나
+  // 사용자가 값을 비울 수 없다. 계산에 쓸 때만 숫자로 바꾼다.
+  const [budgetInput, setBudgetInput] = useState(String(DEFAULT_BUDGET / 100_000_000))
+  const [staffInput, setStaffInput] = useState(String(DEFAULT_STAFF_PER_1000))
   const [sources, setSources] = useState<SourcesRequest | null>(null)
+
+  // 빈 문자열·NaN 은 0 으로 떨어뜨려 아래 계산이 NaN 으로 번지지 않게 한다
+  const toNumber = (v: string) => {
+    const n = Number(v)
+    return v.trim() === '' || !Number.isFinite(n) ? 0 : n
+  }
+  const budgetEok = toNumber(budgetInput)
+  const staffPer1000 = toNumber(staffInput)
   // 기본은 라이트. 행정 문서에 캡처해 넣는 용도가 많고,
   // OS가 다크인 실무자 환경에서 예고 없이 어두운 화면이 뜨는 것을 피한다.
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  // contrast = 선명한 화면 모드 (가이드라인상 본문 명도 대비 15:1 이상)
+  const [theme, setTheme] = useState<'light' | 'dark' | 'contrast'>('light')
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}data/bundle.json`)
@@ -128,13 +139,29 @@ export default function App() {
             {bundle.source === 'live' ? '실데이터' : '합성 데이터'}
           </span>
           <span>수집 {new Date(bundle.generatedAt).toLocaleDateString('ko-KR')}</span>
-          <button
-            type="button"
-            className="toggle"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          >
-            {theme === 'dark' ? '라이트' : '다크'}
-          </button>
+          <div className="theme-switch" role="group" aria-label="화면 모드">
+            {(
+              [
+                ['light', '밝게'],
+                ['dark', '어둡게'],
+                ['contrast', '선명하게'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={theme === value}
+                onClick={() => setTheme(value)}
+                title={
+                  value === 'contrast'
+                    ? '명도 대비를 높여 시각적 접근성을 강화한 모드'
+                    : undefined
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
@@ -355,12 +382,14 @@ export default function App() {
                         확정 예산
                         <input
                           type="number"
-                          min={0.1}
+                          min={0}
                           step={0.1}
-                          value={budgetEok}
-                          onChange={(e) =>
-                            setBudgetEok(Math.max(0.1, Number(e.target.value) || 0.1))
-                          }
+                          value={budgetInput}
+                          onChange={(e) => setBudgetInput(e.target.value)}
+                          onBlur={() => {
+                            // 입력 중에는 비워둘 수 있게 두고, 포커스를 떠날 때만 되살린다
+                            if (budgetInput.trim() === '') setBudgetInput('0')
+                          }}
                         />
                         억 원
                       </label>
@@ -368,12 +397,13 @@ export default function App() {
                         안전요원 1,000명당
                         <input
                           type="number"
-                          min={0.5}
+                          min={0}
                           step={0.5}
-                          value={staffPer1000}
-                          onChange={(e) =>
-                            setStaffPer1000(Math.max(0.5, Number(e.target.value) || 0.5))
-                          }
+                          value={staffInput}
+                          onChange={(e) => setStaffInput(e.target.value)}
+                          onBlur={() => {
+                            if (staffInput.trim() === '') setStaffInput('0')
+                          }}
                         />
                         명
                       </label>

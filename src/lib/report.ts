@@ -202,7 +202,9 @@ export function buildReport(
     `${forecast.peak.predicted.toLocaleString('ko-KR')}명(이 중 축제로 인한 추가 방문 ` +
     `${forecast.peak.attributable.toLocaleString('ko-KR')}명)이며 과거 최대 수용 실적 대비 ` +
     `${forecast.peak.congestion}% 수준입니다. ` +
-    `확정 예산 ${won(totalBudget)}을 아래 비율로 배분할 것을 권고합니다.`
+    (totalBudget > 0
+      ? `확정 예산 ${won(totalBudget)}을 아래 비율로 배분할 것을 권고합니다.`
+      : '확정 예산을 입력하면 항목별 배분 금액이 계산됩니다.')
 
   return { headline, summary, staffPeak, staffDays, budgetLines, advisories }
 }
