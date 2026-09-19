@@ -402,7 +402,7 @@ export default function App() {
                             if (budgetInput.trim() === '') setBudgetInput('0')
                           }}
                         />
-                        억 원
+                        <span className="budget-input__unit">억 원</span>
                       </label>
                       <label className="budget-input">
                         안전요원 1,000명당
@@ -416,7 +416,7 @@ export default function App() {
                             if (staffInput.trim() === '') setStaffInput('0')
                           }}
                         />
-                        명
+                        <span className="budget-input__unit">명</span>
                       </label>
                     </div>
                   </div>

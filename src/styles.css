@@ -25,6 +25,17 @@
   --serious-wash: rgba(236, 131, 90, 0.09);
   --critical-wash: rgba(208, 59, 59, 0.07);
 
+  /* 입력 필드 — 카드(흰 면) 위에서도 '입력하는 칸'으로 읽혀야 한다.
+     테두리는 컨트롤의 경계이므로 비텍스트 대비 3:1을 지킨다.
+     흔히 쓰는 #cbd5e1 은 흰 배경 대비 1.48:1 로 기준 미달이라 쓰지 않는다. */
+  --input-bg: #ffffff;
+  --input-border: #8290a5;        /* 3.24 : 1 */
+  --focus-ring: rgba(42, 120, 214, 0.2);
+
+  /* 축제 기간 음영 — 데이터 선을 가리지 않으면서 구간은 분명해야 한다 */
+  --band-fill: rgba(42, 120, 214, 0.13);
+  --band-edge: rgba(42, 120, 214, 0.3);
+
   --radius: 12px;
   --shadow: 0 4px 6px -1px rgba(17, 24, 39, 0.05), 0 2px 4px -1px rgba(17, 24, 39, 0.03);
   /* 관공서 보고서에 붙여도 이질감 없는 고딕. 웹폰트가 늦어도 시스템 고딕으로 먼저 읽힌다. */
@@ -46,6 +57,11 @@
     --border: rgba(255, 255, 255, 0.09);
     --series-mirifesta: #3987e5;
     --series-official: #d95926;
+    --input-bg: #0f1216;
+    --input-border: #5a626d;
+    --focus-ring: rgba(57, 135, 229, 0.3);
+    --band-fill: rgba(57, 135, 229, 0.18);
+    --band-edge: rgba(57, 135, 229, 0.42);
     --good-wash: rgba(12, 163, 12, 0.16);
     --serious-wash: rgba(236, 131, 90, 0.2);
     --critical-wash: rgba(208, 59, 59, 0.2);
@@ -66,6 +82,11 @@
   --border: rgba(255, 255, 255, 0.09);
   --series-mirifesta: #3987e5;
   --series-official: #d95926;
+  --input-bg: #0f1216;
+  --input-border: #5a626d;
+  --focus-ring: rgba(57, 135, 229, 0.3);
+  --band-fill: rgba(57, 135, 229, 0.18);
+  --band-edge: rgba(57, 135, 229, 0.42);
   --good-wash: rgba(12, 163, 12, 0.16);
   --serious-wash: rgba(236, 131, 90, 0.2);
   --critical-wash: rgba(208, 59, 59, 0.2);
@@ -1347,21 +1368,70 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  /* 라벨과 단위는 같은 줄에 붙지만 역할이 다르다.
+     라벨은 굵게 올려 "무엇을 넣는 칸인지"를 먼저 읽히게 한다. */
+  font-size: 14px;
+  font-weight: 650;
   color: var(--text-secondary);
 }
 
+/* 단위(억 원 · 명)는 라벨이 아니라 값의 꼬리다. 굵기를 낮춰 숫자에 양보한다. */
+.budget-input__unit {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
 .budget-input input {
-  width: 92px;
-  padding: 5px 8px;
+  width: 104px;
+  min-height: 40px;
+  padding: 8px 12px;
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  /* 값을 오른쪽에 붙여 바로 뒤의 단위와 한 덩어리로 읽히게 한다. */
   text-align: right;
   color: var(--text-primary);
-  background: var(--surface-sunken);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  /* 관공서 화면에 맞게 모서리는 얕게. 카드(12px)와 구분되도록 6px. */
+  border-radius: 6px;
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.budget-input input:hover {
+  border-color: var(--text-muted);
+}
+
+/* 포커스는 접근성 필수 항목이다. outline 을 지우고 끝내지 않고
+   테두리 2px + 바깥 링으로 "지금 여기 입력 중"을 또렷하게 알린다. */
+.budget-input input:focus,
+.budget-input input:focus-visible {
+  outline: none;
+  border-color: var(--series-mirifesta);
+  border-width: 2px;
+  /* 테두리가 2px 로 굵어지면서 글자가 1px 밀리지 않도록 패딩으로 상쇄한다. */
+  padding: 7px 11px;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* 강제 고대비(Windows) 에서는 색이 전부 치환되므로 굵기로만 알린다. */
+@media (forced-colors: active) {
+  .budget-input input:focus,
+  .budget-input input:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
+/* 사이드바 검색창도 같은 규칙을 따른다 — 입력 칸은 화면 어디서나 같게 보여야 한다. */
+.picker__search:focus,
+.picker__search:focus-visible {
+  outline: none;
+  border-color: var(--series-mirifesta);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .method {
@@ -1463,6 +1533,13 @@ body {
   --good-wash: #e8f3e8;
   --serious-wash: #fdeee6;
   --critical-wash: #fdeaea;
+
+  --input-bg: #ffffff;
+  --input-border: #000000;
+  --focus-ring: rgba(0, 48, 143, 0.35);
+  /* 고대비에서는 면을 더 죽이고 경계선으로 알린다 */
+  --band-fill: rgba(0, 48, 143, 0.1);
+  --band-edge: #00308f;
 
   /* 그림자는 대비 판단을 흐리므로 걷고 테두리로 대신한다 */
   --shadow: none;

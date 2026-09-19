@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { Forecast } from '../types'
 import { DOW_LABEL, formatKoreanFull } from '../lib/date'
+import { manCount, manTick } from '../lib/format'
 
 const W = 900
 const H = 330
@@ -8,7 +9,7 @@ const M = { top: 26, right: 74, bottom: 38, left: 58 }
 const PLOT_W = W - M.left - M.right
 const PLOT_H = H - M.top - M.bottom
 /** 피크 위에 얹히는 두 줄 레이블(수치 + 혼잡 등급)이 차지하는 세로 공간 */
-const PEAK_LABEL_HEADROOM = 48
+const PEAK_LABEL_HEADROOM = 58
 
 function niceTicks(max: number, count = 4): number[] {
   const raw = max / count
@@ -18,11 +19,6 @@ function niceTicks(max: number, count = 4): number[] {
   const out: number[] = []
   for (let v = 0; v <= max + step * 0.5; v += step) out.push(v)
   return out
-}
-
-function compact(n: number): string {
-  if (n >= 10000) return `${Math.round(n / 1000)}천`
-  return n.toLocaleString('ko-KR')
 }
 
 export function ForecastChart({ forecast }: { forecast: Forecast }) {
@@ -56,9 +52,13 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
   }, [days, n])
 
   // 축제 기간 음영
+  // 점과 점 사이가 아니라 '그 날들'을 덮어야 하므로 양쪽으로 반 칸씩 넓힌다.
+  const halfStep = n > 1 ? PLOT_W / (n - 1) / 2 : PLOT_W / 2
   const festIdx = days.map((d, i) => (d.isFestival ? i : -1)).filter((i) => i >= 0)
-  const bandStart = festIdx.length ? x(festIdx[0]) : 0
-  const bandEnd = festIdx.length ? x(festIdx[festIdx.length - 1]) : 0
+  const bandStart = festIdx.length ? Math.max(M.left, x(festIdx[0]) - halfStep) : 0
+  const bandEnd = festIdx.length
+    ? Math.min(M.left + PLOT_W, x(festIdx[festIdx.length - 1]) + halfStep)
+    : 0
 
   const predictedPath = days
     .map((d, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(d.predicted).toFixed(1)}`)
@@ -129,9 +129,21 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
               y={M.top}
               width={Math.max(2, bandEnd - bandStart)}
               height={PLOT_H}
-              fill="var(--series-mirifesta)"
-              opacity="0.06"
+              fill="var(--band-fill)"
             />
+            {/* 면만으로는 어디서 시작하고 끝나는지 경계가 흐리다.
+                양쪽 끝에 세로선을 세워 구간을 확정한다. */}
+            {[bandStart, bandEnd].map((bx) => (
+              <line
+                key={bx}
+                x1={bx}
+                x2={bx}
+                y1={M.top}
+                y2={M.top + PLOT_H}
+                stroke="var(--band-edge)"
+                strokeWidth="1"
+              />
+            ))}
             <text
               x={(bandStart + bandEnd) / 2}
               y={M.top - 9}
@@ -164,7 +176,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
               fill="var(--text-muted)"
               style={{ fontVariantNumeric: 'tabular-nums' }}
             >
-              {compact(t)}
+              {manTick(t)}
             </text>
           </g>
         ))}
@@ -356,7 +368,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
               <span className="tooltip__dot" style={{ background: 'var(--series-mirifesta)' }} />
               미리페스타
             </span>
-            <b>{hovered.predicted.toLocaleString('ko-KR')}명</b>
+            <b>{manCount(hovered.predicted)} 명</b>
           </div>
           {hovered.baseline != null && (
             <div className="tooltip__row">
@@ -364,11 +376,11 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
                 <span className="tooltip__dot" style={{ background: 'var(--series-official)' }} />
                 공사 기준선
               </span>
-              <b>{hovered.baseline.toLocaleString('ko-KR')}명</b>
+              <b>{manCount(hovered.baseline)} 명</b>
             </div>
           )}
           <div className="tooltip__row">
-            <span className="tooltip__key">혼잡 지수</span>
+            <span className="tooltip__key">혼잡도</span>
             <b>{hovered.congestion}%</b>
           </div>
         </div>
@@ -387,7 +399,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
                 <th scope="col">요일</th>
                 <th scope="col">미리페스타</th>
                 <th scope="col">공사 기준선</th>
-                <th scope="col">혼잡 지수</th>
+                <th scope="col">혼잡도</th>
               </tr>
             </thead>
             <tbody>
