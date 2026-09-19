@@ -198,6 +198,71 @@ body {
 
 /* ── 축제 선택 ───────────────────────────── */
 
+.picker__eyebrow { margin: 0 0 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); }
+
+.picker__current {
+  width: 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  text-align: left; font: inherit; color: var(--text-primary);
+  background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 9px;
+  padding: 11px 12px; cursor: pointer; transition: border-color 0.12s ease;
+}
+
+.picker__current:hover,
+.picker__current[aria-expanded='true'] { border-color: var(--series-mirifesta); }
+
+.picker__current-main { display: flex; flex-direction: column; min-width: 0; }
+
+.picker__current-name {
+  font-size: 15px; font-weight: 700; letter-spacing: -0.015em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.picker__chevron {
+  width: 18px; height: 18px; flex: none; margin-top: 2px;
+  color: var(--text-muted); transition: transform 0.16s ease;
+}
+
+.picker__chevron--open { transform: rotate(180deg); }
+
+.picker__panel { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--grid); }
+
+.picker__search {
+  width: 100%; padding: 9px 11px; font: inherit; font-size: 13.5px;
+  color: var(--text-primary); background: var(--surface-sunken);
+  border: 1px solid var(--border); border-radius: 8px; outline-offset: 2px;
+}
+
+.picker__search::placeholder { color: var(--text-muted); }
+
+.picker__list {
+  list-style: none; margin: 10px 0 0; padding: 0;
+  display: flex; flex-direction: column; gap: 3px;
+  max-height: 46vh; overflow-y: auto;
+}
+
+.picker__item {
+  width: 100%; text-align: left; background: transparent;
+  border: 1px solid transparent; border-radius: 8px; padding: 9px 11px;
+  cursor: pointer; font: inherit; color: var(--text-primary); display: block;
+  transition: background 0.12s ease;
+}
+
+.picker__item:hover { background: var(--surface-sunken); }
+
+.picker__item[aria-current='true'] { background: var(--surface-sunken); border-color: var(--series-mirifesta); }
+
+.picker__name {
+  font-size: 13.5px; font-weight: 600; display: block;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.picker__meta { font-size: 12px; color: var(--text-muted); display: block; margin-top: 1px; }
+
+.picker__uplift { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 650; color: var(--series-mirifesta); }
+
+.picker__uplift--none { color: var(--text-muted); font-weight: 500; }
+
+
 .sidebar {
   position: sticky;
   top: 76px;
@@ -214,83 +279,6 @@ body {
     max-height: none;
     overflow: visible;
   }
-}
-
-.picker__search {
-  width: 100%;
-  padding: 9px 11px;
-  font: inherit;
-  font-size: 13.5px;
-  color: var(--text-primary);
-  background: var(--surface-sunken);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  outline-offset: 2px;
-}
-
-.picker__search::placeholder {
-  color: var(--text-muted);
-}
-
-.picker__list {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.picker__item {
-  width: 100%;
-  text-align: left;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 9px 11px;
-  cursor: pointer;
-  font: inherit;
-  color: var(--text-primary);
-  display: block;
-  transition: background 0.12s ease;
-}
-
-.picker__item:hover {
-  background: var(--surface-sunken);
-}
-
-.picker__item[aria-current='true'] {
-  background: var(--surface-sunken);
-  border-color: var(--series-mirifesta);
-}
-
-.picker__name {
-  font-size: 13.5px;
-  font-weight: 600;
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.picker__meta {
-  font-size: 12px;
-  color: var(--text-muted);
-  display: block;
-  margin-top: 1px;
-}
-
-.picker__uplift {
-  display: block;
-  margin-top: 3px;
-  font-size: 11.5px;
-  font-weight: 650;
-  color: var(--series-mirifesta);
-}
-
-.picker__uplift--none {
-  color: var(--text-muted);
-  font-weight: 500;
 }
 
 /* ── 핵심 브리핑 ─────────────────────────── */
