@@ -20,7 +20,8 @@ import { dayType, DAY_TYPE_COUNT } from './holidays'
 
 /** 학습에 쓸 최소 표본 — 이보다 적으면 회귀가 과적합된다 */
 const MIN_ROWS = 200
-const LAMBDA = 1.0
+/** 기본 벌점. scripts/tune.ts 의 격자 탐색으로 고른 값 */
+export const DEFAULT_LAMBDA = 1.0
 
 export interface RidgeBaseline {
   expected(ymd: string): number
@@ -82,6 +83,7 @@ function solveRidge(X: number[][], y: number[], lambda: number): number[] | null
 export function buildRidgeBaseline(
   series: VisitorSeries,
   excludeDates?: Set<string>,
+  lambda: number = DEFAULT_LAMBDA,
 ): RidgeBaseline {
   const daily = [...series.daily].sort((a, b) => a.d.localeCompare(b.d))
   // 과거 축제 기간은 '평상시'가 아니므로 학습에서 뺀다 — 분해 모형과 같은 기준
@@ -98,7 +100,7 @@ export function buildRidgeBaseline(
   // log 공간에서 적합한다 — 계수가 곱셈 효과가 되고, 분산이 평탄해진다
   const X = learn.map((r) => features(r.d, origin))
   const y = learn.map((r) => Math.log(r.outside))
-  const beta = solveRidge(X, y, LAMBDA)
+  const beta = solveRidge(X, y, lambda)
   if (!beta) return { expected: () => 0, rows: learn.length, degenerate: true }
 
   // log 역변환 편의 보정 (Duan 스미어링) — exp(평균 log) 는 평균보다 작게 나온다

@@ -12,7 +12,8 @@
     "gen:brief": "tsx scripts/brief.ts",
     "mock:data": "node scripts/make-mock-data.mjs",
     "summarize": "tsx scripts/summarize.ts",
-    "backtest": "tsx scripts/backtest.ts"
+    "backtest": "tsx scripts/backtest.ts",
+    "tune": "tsx scripts/tune.ts"
   },
   "dependencies": {
     "react": "^18.3.1",

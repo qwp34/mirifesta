@@ -261,7 +261,7 @@ export function buildBrief(forecast: Forecast, report: ActionReport): Brief {
           ? `축제 기간 중 ${critCount}일이 한계를 넘어섭니다.`
           : '한계를 넘어섭니다.'
         : nearCapacity
-          ? `한계까지 여유는 ${100 - peak.congestion}%p입니다.`
+          ? `한계까지 여유는 ${100 - peak.congestion}% 남았습니다.`
           : '기간 중 한계를 넘는 날은 없어 수용 범위 안에서 운영할 수 있습니다.'),
   })
 
@@ -294,7 +294,7 @@ export function buildBrief(forecast: Forecast, report: ActionReport): Brief {
         ? `예상 수요가 과거 최대 수용 실적의 ${peak.congestion}% 수준으로 인프라가 감당 가능한 범위입니다. ` +
           `통상적인 주말 인파에 대비한 기본 인력만 배치하고, 집객 홍보는 계획대로 유지하십시오.`
         : nearCapacity
-          ? `아직 한계를 넘지는 않지만 여유가 ${100 - peak.congestion}%p에 불과합니다. ` +
+          ? `아직 한계를 넘지는 않지만 여유가 ${100 - peak.congestion}%에 불과합니다. ` +
             `피크 시간대 우회 동선과 주차·셔틀 연계를 미리 점검해 두십시오.`
           : '이 밖에 특이 리스크는 관측되지 않았습니다. 계획대로 운영하되 개막 직전 방문 추이를 재확인하십시오.',
   })

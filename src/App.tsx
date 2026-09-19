@@ -507,7 +507,7 @@ export default function App() {
                 </div>
               )}
 
-              <section className="card" id="congestion">
+              <section className={`card card--${brief.level}`} id="congestion">
                 <div className="card__head">
                   <div className="card__head-row">
                     <h2 className="card__title">일자별 혼잡도</h2>
@@ -553,7 +553,7 @@ export default function App() {
                 </div>
               </section>
 
-              <section className="card" id="budget">
+              <section className={`card card--${brief.level}`} id="budget">
                 <div className="card__head">
                   <div className="festival-head">
                     <div>

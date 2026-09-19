@@ -25,6 +25,23 @@ import { buildRidgeBaseline } from './model-ridge'
    ──────────────────────────────────────────────────────────── */
 
 const DEFAULT_UPLIFT = 1.35
+
+/**
+ * 증폭 배수 축소(shrinkage).
+ *
+ * 표본 1개로 잰 증폭은 그 해의 날씨·연휴·프로그램이 통째로 섞인 값이다.
+ * 그대로 믿으면 한 해의 우연을 내년의 예측으로 옮긴다.
+ * 표본 수 n 에 대해 가중치 n/(n+K) 만큼만 믿고 나머지는 1.0(효과 없음)으로 당긴다.
+ * K 가 클수록 보수적이다. K=0 이면 축소하지 않는다.
+ * 실제 값은 scripts/tune.ts 의 백테스트 격자 탐색으로 정한다.
+ */
+export const DEFAULT_SHRINK_K = 0
+
+function shrinkUplift(factor: number, samples: number, k: number): number {
+  if (k <= 0 || samples <= 0) return factor
+  const w = samples / (samples + k)
+  return 1 + (factor - 1) * w
+}
 const UPLIFT_MIN = 1.0
 const UPLIFT_MAX = 4.0
 
@@ -174,6 +191,7 @@ function estimateUplift(
   festival: Festival,
   series: VisitorSeries,
   model: BaselineModel,
+  shrinkK: number = DEFAULT_SHRINK_K,
 ): { factor: number; basis: string } {
   const byDate = new Map(series.daily.map((r) => [r.d, r.outside]))
   const span = daysBetween(festival.start, festival.end)
@@ -217,7 +235,8 @@ function estimateUplift(
     }
   }
 
-  const factor = median(ratios)
+  const raw = median(ratios)
+  const factor = shrinkUplift(raw, ratios.length, shrinkK)
   if (factor < UPLIFT_DETECTION_THRESHOLD) {
     return {
       factor,
@@ -273,16 +292,24 @@ export function buildForecast(
    * 'decomposition' 은 비교 검증용으로만 남겨 둔다.
    */
   baselineKind: 'ridge' | 'decomposition' = 'ridge',
+  /** 튜닝용 — 기본값은 scripts/tune.ts 가 고른 값이다 */
+  tuning?: { lambda?: number; shrinkK?: number },
 ): Forecast {
   // 과거 축제 기간을 계절성 학습에서 빼야 "축제가 없었다면"의 기준선이 나온다
   const excludeDates = new Set(pastFestivalWindows(festival).flat())
   // 분해 모형은 항상 만든다 — 증폭 추정에 요일·공휴일 지수가 필요하고,
   // 릿지가 적합에 실패했을 때 물러설 자리이기도 하다.
   const model = buildBaseline(series, excludeDates)
-  const ridge = baselineKind === 'ridge' ? buildRidgeBaseline(series, excludeDates) : null
+  const ridge =
+    baselineKind === 'ridge' ? buildRidgeBaseline(series, excludeDates, tuning?.lambda) : null
   const expectedOf = (d: string) =>
     ridge && !ridge.degenerate ? ridge.expected(d) : model.expected(d)
-  const { factor: upliftFactor, basis: upliftBasis } = estimateUplift(festival, series, model)
+  const { factor: upliftFactor, basis: upliftBasis } = estimateUplift(
+    festival,
+    series,
+    model,
+    tuning?.shrinkK,
+  )
 
   // 축제 전후 7일을 포함해 준비·정리 기간까지 보여준다
   const from = addDays(festival.start, -7)

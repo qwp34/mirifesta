@@ -222,11 +222,33 @@ body {
 
 /* ── 카드 ────────────────────────────────── */
 
+/* 관제 화면의 기본 문법 — 모든 패널 왼쪽에 색 띠를 세운다.
+   기본은 중립색이고, 상태가 있는 패널만 그 상태의 색을 쓴다.
+   덕분에 화면을 훑기만 해도 "어느 구역이 경고인가"가 먼저 읽힌다. */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
+  border-left: 3px solid var(--axis);
   border-radius: var(--radius);
   box-shadow: none;
+}
+
+.card--critical {
+  border-left-color: var(--critical);
+}
+.card--serious {
+  border-left-color: var(--serious);
+}
+.card--warning {
+  border-left-color: var(--warning);
+}
+.card--good {
+  border-left-color: var(--good);
+}
+
+/* 사이드바 안의 카드는 면이 아니라 목록이므로 띠를 두지 않는다 */
+.sidebar .card {
+  border-left: none;
 }
 
 .card__head {
