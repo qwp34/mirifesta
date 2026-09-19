@@ -1,15 +1,15 @@
 :root {
   color-scheme: light;
 
-  --page: #f9f9f7;
-  --surface: #fcfcfb;
-  --surface-sunken: #f2f1ed;
-  --text-primary: #0b0b0b;
-  --text-secondary: #52514e;
-  --text-muted: #898781;
-  --grid: #e1e0d9;
-  --axis: #c3c2b7;
-  --border: rgba(11, 11, 11, 0.1);
+  --page: #f3f4f6;
+  --surface: #ffffff;
+  --surface-sunken: #f9fafb;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --grid: #e5e7eb;
+  --axis: #d1d5db;
+  --border: rgba(17, 24, 39, 0.09);
 
   /* 시리즈 — 검증된 카테고리 팔레트 슬롯 1·2 */
   --series-mirifesta: #2a78d6;
@@ -21,12 +21,12 @@
   --serious: #ec835a;
   --critical: #d03b3b;
 
-  --good-wash: rgba(12, 163, 12, 0.1);
-  --serious-wash: rgba(236, 131, 90, 0.16);
-  --critical-wash: rgba(208, 59, 59, 0.14);
+  --good-wash: rgba(12, 163, 12, 0.06);
+  --serious-wash: rgba(236, 131, 90, 0.09);
+  --critical-wash: rgba(208, 59, 59, 0.07);
 
-  --radius: 10px;
-  --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 4px 16px rgba(11, 11, 11, 0.04);
+  --radius: 12px;
+  --shadow: 0 4px 6px -1px rgba(17, 24, 39, 0.05), 0 2px 4px -1px rgba(17, 24, 39, 0.03);
   /* 관공서 보고서에 붙여도 이질감 없는 고딕. 웹폰트가 늦어도 시스템 고딕으로 먼저 읽힌다. */
   --font: 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo',
     'Malgun Gothic', sans-serif;
@@ -35,41 +35,41 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --page: #0d0d0d;
-    --surface: #1a1a19;
-    --surface-sunken: #232322;
-    --text-primary: #ffffff;
-    --text-secondary: #c3c2b7;
-    --text-muted: #898781;
-    --grid: #2c2c2a;
-    --axis: #383835;
-    --border: rgba(255, 255, 255, 0.1);
+    --page: #0e1116;
+    --surface: #181b20;
+    --surface-sunken: #202329;
+    --text-primary: #f9fafb;
+    --text-secondary: #c2c8d0;
+    --text-muted: #949ba6;
+    --grid: #2a2e35;
+    --axis: #373c44;
+    --border: rgba(255, 255, 255, 0.09);
     --series-mirifesta: #3987e5;
     --series-official: #d95926;
     --good-wash: rgba(12, 163, 12, 0.16);
     --serious-wash: rgba(236, 131, 90, 0.2);
     --critical-wash: rgba(208, 59, 59, 0.2);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.3);
+    --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.36), 0 2px 4px -1px rgba(0, 0, 0, 0.24);
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --page: #0d0d0d;
-  --surface: #1a1a19;
-  --surface-sunken: #232322;
-  --text-primary: #ffffff;
-  --text-secondary: #c3c2b7;
-  --text-muted: #898781;
-  --grid: #2c2c2a;
-  --axis: #383835;
-  --border: rgba(255, 255, 255, 0.1);
+  --page: #0e1116;
+  --surface: #181b20;
+  --surface-sunken: #202329;
+  --text-primary: #f9fafb;
+  --text-secondary: #c2c8d0;
+  --text-muted: #949ba6;
+  --grid: #2a2e35;
+  --axis: #373c44;
+  --border: rgba(255, 255, 255, 0.09);
   --series-mirifesta: #3987e5;
   --series-official: #d95926;
   --good-wash: rgba(12, 163, 12, 0.16);
   --serious-wash: rgba(236, 131, 90, 0.2);
   --critical-wash: rgba(208, 59, 59, 0.2);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.3);
+  --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.36), 0 2px 4px -1px rgba(0, 0, 0, 0.24);
 }
 
 * {
@@ -145,19 +145,14 @@ body {
 
 .layout {
   display: grid;
-  grid-template-columns: 296px minmax(0, 1fr);
-  gap: 20px;
-  padding: 20px 24px 56px;
+  grid-template-columns: 300px minmax(0, 1fr);
   align-items: start;
-  max-width: 1440px;
   width: 100%;
-  margin: 0 auto;
 }
 
 @media (max-width: 900px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
   }
 }
 
@@ -194,6 +189,9 @@ body {
 .stack {
   display: flex;
   flex-direction: column;
+  padding: 24px 28px 64px;
+  max-width: 1180px;
+  min-width: 0;
   /* 카드 안 패딩은 그대로 두고 카드 사이만 벌린다.
      안쪽까지 늘리면 세로 길이가 급격히 늘어 한 화면에 들어오는 정보가 줄고,
      보고서용 캡처에서 패널이 잘린다. */
@@ -208,7 +206,7 @@ body {
 .picker__current {
   width: 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
   text-align: left; font: inherit; color: var(--text-primary);
-  background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 9px;
+  background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 10px;
   padding: 11px 12px; cursor: pointer; transition: border-color 0.12s ease;
 }
 
@@ -234,7 +232,7 @@ body {
 .picker__search {
   width: 100%; padding: 9px 11px; font: inherit; font-size: 13.5px;
   color: var(--text-primary); background: var(--surface-sunken);
-  border: 1px solid var(--border); border-radius: 8px; outline-offset: 2px;
+  border: 1px solid var(--border); border-radius: 9px; outline-offset: 2px;
 }
 
 .picker__search::placeholder { color: var(--text-muted); }
@@ -247,7 +245,7 @@ body {
 
 .picker__item {
   width: 100%; text-align: left; background: transparent;
-  border: 1px solid transparent; border-radius: 8px; padding: 9px 11px;
+  border: 1px solid transparent; border-radius: 9px; padding: 9px 11px;
   cursor: pointer; font: inherit; color: var(--text-primary); display: block;
   transition: background 0.12s ease;
 }
@@ -268,21 +266,50 @@ body {
 .picker__uplift--none { color: var(--text-muted); font-weight: 500; }
 
 
+/* 사이드바는 카드가 아니라 화면 왼쪽에 붙는 하나의 면이다.
+   콘텐츠 영역보다 한 단계 밝게 두고 경계선 하나로 갈라 평면감을 없앤다. */
 .sidebar {
   position: sticky;
-  top: 76px;
+  top: 57px;
   min-width: 0;
-  /* 축제 목록과 목차를 합친 높이가 화면을 넘으면 사이드바 전체가 스크롤된다 */
-  max-height: calc(100vh - 96px);
+  background: var(--surface);
+  border-right: 1px solid var(--grid);
+  padding: 22px 18px 28px;
+  height: calc(100vh - 57px);
   overflow-y: auto;
-  padding-right: 2px;
+}
+
+/* 사이드바 안에서는 카드의 테두리·그림자를 걷어낸다. 면 위의 면은 지저분하다. */
+.sidebar .card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.sidebar .card__head,
+.sidebar .card__body {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.sidebar .section-nav {
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--grid);
 }
 
 @media (max-width: 900px) {
   .sidebar {
     position: static;
-    max-height: none;
+    height: auto;
     overflow: visible;
+    border-right: none;
+    border-bottom: 1px solid var(--grid);
+    padding: 16px;
+  }
+
+  .stack {
+    padding: 16px;
   }
 }
 
@@ -482,7 +509,7 @@ body {
 .trend-stat {
   padding: 11px 13px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--surface-sunken);
 }
 
@@ -509,7 +536,7 @@ body {
   display: flex;
   gap: 11px;
   padding: 13px 15px;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface-sunken);
 }
@@ -705,7 +732,7 @@ body {
   pointer-events: none;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
   box-shadow: var(--shadow);
   padding: 9px 11px;
   font-size: 12.5px;
@@ -762,7 +789,7 @@ body {
 
 .calendar__cell {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
   padding: 7px 6px 8px;
   text-align: center;
   background: var(--surface-sunken);
@@ -951,7 +978,7 @@ body {
   display: flex;
   gap: 11px;
   padding: 12px 14px;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface-sunken);
 }
@@ -1023,7 +1050,7 @@ body {
   color: var(--text-secondary);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 8px;
   padding: 4px 10px 4px 8px;
   cursor: pointer;
   white-space: nowrap;
@@ -1099,7 +1126,7 @@ body {
   width: 30px;
   height: 30px;
   padding: 5px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--surface-sunken);
   color: var(--text-secondary);
@@ -1147,7 +1174,7 @@ body {
 .section-nav__list a {
   display: block;
   padding: 7px 10px;
-  border-radius: 7px;
+  border-radius: 8px;
   font-size: 13px;
   color: var(--text-secondary);
   text-decoration: none;
@@ -1259,7 +1286,7 @@ body {
   color: var(--text-primary);
   background: var(--surface-sunken);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 8px;
 }
 
 .method {
@@ -1280,7 +1307,7 @@ body {
 .toggle {
   background: var(--surface-sunken);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 8px;
   padding: 5px 10px;
   font: inherit;
   font-size: 12.5px;
