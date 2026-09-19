@@ -37,8 +37,6 @@ const LEVEL_TEXT: Record<string, string> = {
 }
 
 export function ActionReport({ report }: { report: Report }) {
-  const maxRatio = Math.max(...report.budgetLines.map((b) => b.ratio))
-
   return (
     <div>
       <h2 className="report__headline">{report.headline}</h2>
@@ -58,11 +56,14 @@ export function ActionReport({ report }: { report: Report }) {
                     ({Math.round(line.ratio * 100)}%)
                   </span>
                 </span>
-                <span className="budget__bar">
-                  <span
-                    className="budget__fill"
-                    style={{ width: `${(line.ratio / maxRatio) * 100}%` }}
-                  />
+                {/* 바의 길이는 표시된 비율과 정확히 같아야 한다.
+                    최대값 기준으로 정규화하면 36%짜리가 꽉 찬 막대로 보여 수치를 배신한다. */}
+                <span
+                  className="budget__bar"
+                  role="img"
+                  aria-label={`전체 예산의 ${Math.round(line.ratio * 100)}퍼센트`}
+                >
+                  <span className="budget__fill" style={{ width: `${line.ratio * 100}%` }} />
                 </span>
                 <span className="budget__note">{line.note}</span>
               </div>

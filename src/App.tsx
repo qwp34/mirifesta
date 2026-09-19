@@ -188,10 +188,7 @@ export default function App() {
                 </div>
               </section>
 
-              <BriefPanel
-                brief={brief}
-                onOpenSources={() => setSources({ title: '전체', scope: 'brief' })}
-              />
+              <BriefPanel brief={brief} />
 
               <KpiRow forecast={forecast} />
 

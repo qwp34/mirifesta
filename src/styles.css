@@ -918,16 +918,21 @@ body {
 
 .budget__bar {
   grid-column: 1 / -1;
-  height: 6px;
-  border-radius: 3px;
+  /* span 이라 display 를 지정하지 않으면 inline 으로 깔려 height·width 가 모두 무시된다 */
+  display: block;
+  height: 7px;
+  border-radius: 4px;
   background: var(--surface-sunken);
   overflow: hidden;
+  margin-top: 2px;
 }
 
 .budget__fill {
+  display: block;
   height: 100%;
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--series-mirifesta);
+  transition: width 0.25s ease;
 }
 
 .budget__note {

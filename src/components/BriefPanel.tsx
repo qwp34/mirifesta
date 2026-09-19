@@ -1,5 +1,4 @@
 import type { Brief, BriefLine } from '../lib/report'
-import { SourcesButton } from './SourcesDialog'
 
 const KIND_LABEL: Record<BriefLine['kind'], string> = {
   risk: '위험',
@@ -38,16 +37,13 @@ function KindIcon({ kind }: { kind: BriefLine['kind'] }) {
   )
 }
 
-export function BriefPanel({ brief, onOpenSources }: { brief: Brief; onOpenSources: () => void }) {
+export function BriefPanel({ brief }: { brief: Brief }) {
   return (
     <section className={`brief brief--${brief.level}`} id="brief">
       <div className="brief__head">
-        <div className="brief__eyebrow-row">
-          <span className="brief__eyebrow">
-            {brief.generated ? '자동 생성 브리핑' : '핵심 브리핑'}
-          </span>
-          <SourcesButton onClick={onOpenSources} />
-        </div>
+        <span className="brief__eyebrow">
+          {brief.generated ? '자동 생성 브리핑' : '핵심 브리핑'}
+        </span>
         <h2 className="brief__verdict">{brief.verdict}</h2>
       </div>
       <ol className="brief__lines">
