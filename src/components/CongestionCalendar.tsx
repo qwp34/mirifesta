@@ -1,6 +1,7 @@
 import type { CongestionLevel, ForecastDay } from '../types'
 import { DOW_LABEL } from '../lib/date'
 import { manCount } from '../lib/format'
+import { EmptyState } from './Placeholders'
 
 const LEVEL_LABEL: Record<CongestionLevel, string> = {
   low: '여유',
@@ -10,7 +11,9 @@ const LEVEL_LABEL: Record<CongestionLevel, string> = {
 }
 
 export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
-  if (days.length === 0) return null
+  if (days.length === 0) {
+    return <EmptyState title="표시할 일자가 없어 혼잡도 달력을 제공할 수 없습니다." />
+  }
 
   // 첫 주 앞쪽 빈칸
   const lead = days[0].dow
@@ -54,12 +57,14 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
           ),
         )}
       </div>
-      <p className="method">
-        칸의 큰 숫자는 <strong>그날 예상 방문객</strong>이고, 아래 백분율은{' '}
-        <strong>혼잡도</strong>입니다. 과거 2년간 이 지역이 실제로 감당해 본 최대 방문
-        규모(상위 1%)를 100으로 두고, 예측 방문객이 그 수준의 몇 %인지를 나타냅니다. 100을
-        넘으면 겪어본 적 없는 규모라는 뜻입니다. 옅게 표시된 날은 축제 기간 밖입니다.
-      </p>
+      <ul className="method method__list">
+        <li>
+          큰 숫자 — 그날 <strong>예상 방문객</strong> / 아래 백분율 — <strong>혼잡도</strong>
+        </li>
+        <li>혼잡도 100% = 과거 2년간 이 지역이 실제로 감당해 본 최대 방문 규모(상위 1%)</li>
+        <li>100% 초과 = 전례 없는 규모</li>
+        <li>옅게 표시된 날은 축제 기간 밖</li>
+      </ul>
     </>
   )
 }

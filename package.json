@@ -9,8 +9,9 @@
     "preview": "vite preview",
     "fetch:data": "node scripts/fetch-data.mjs",
     "fetch:trends": "node scripts/fetch-trends.mjs",
-    "gen:brief": "tsx scripts/generate-brief.ts",
-    "mock:data": "node scripts/make-mock-data.mjs"
+    "gen:brief": "tsx scripts/brief.ts",
+    "mock:data": "node scripts/make-mock-data.mjs",
+    "summarize": "tsx scripts/summarize.ts"
   },
   "dependencies": {
     "react": "^18.3.1",

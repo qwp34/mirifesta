@@ -8,13 +8,20 @@
  * 옵션:
  *   --years=3      과거 방문자 데이터를 몇 년치 받을지 (기본 3)
  *   --ahead=60     오늘부터 며칠 뒤까지의 축제를 대상으로 할지 (기본 60)
- *   --limit=8      대상 축제 최대 개수 (기본 8)
+ *   --limit=8      대상 축제 최대 개수 (기본 8, 0 이면 제한 없음 — 전국 전부)
+ *   --include=유등,남강  이름에 이 말이 들어간 축제를 무조건 포함 (쉼표로 여러 개)
+ *
+ * 저장 형식
+ *   data/bundle.json            축제 목록·집중률·트렌드·브리핑 (방문자 원자료 제외)
+ *   data/visitors/<코드>.json   시군구별 일별 방문자
+ *   방문자 원자료는 시군구 1곳당 약 52KB 라, 전국을 한 파일에 담으면 첫 로딩이 5MB를 넘는다.
+ *   목록에 필요한 요약값은 scripts/summarize.ts 가 따로 계산해 bundle.json 에 채운다.
  *
  * 이 스크립트는 공모전 제출 시 검증되는 "인증키별 호출건수"를 실제로 쌓는 역할도 한다.
  * 종료 시 API별 호출 횟수를 출력하므로 그대로 기록해 두면 된다.
  */
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -46,6 +53,12 @@ const arg = (name, fallback) => {
 const YEARS = arg('years', 3)
 const AHEAD = arg('ahead', 60)
 const FESTIVAL_LIMIT = arg('limit', 8)
+// 목록은 공사가 주는 순서대로 앞에서 잘라 쓴다. 그래서 담당자가 꼭 봐야 하는 축제가
+// 뒤로 밀려 빠질 수 있다. --include 로 지정한 이름은 순서와 무관하게 먼저 챙긴다.
+const INCLUDE = String(arg('include', ''))
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
 
 const KOR = 'https://apis.data.go.kr/B551011/KorService2'
 const DATALAB = 'https://apis.data.go.kr/B551011/DataLabService'
@@ -56,6 +69,8 @@ const COMMON = { serviceKey: KEY, MobileOS: 'ETC', MobileApp: 'mirifesta', _type
 /* ── 호출 유틸 ─────────────────────────────────────────── */
 
 const callCount = {}
+/** 일일 트래픽 한도를 넘으면 더 호출해봐야 소용없으므로 전체를 중단한다 */
+let quotaExceeded = false
 
 function toDate(ymd) {
   return new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)))
@@ -85,7 +100,13 @@ async function call(base, op, params, { retries = 3 } = {}) {
       // 인증 오류는 XML로 내려온다
       if (text.trimStart().startsWith('<')) {
         const reason = text.match(/<returnAuthMsg>(.*?)<\/returnAuthMsg>/)?.[1]
-        if (reason) throw new Error(`인증/권한 오류: ${reason}`)
+        if (reason) {
+          if (reason.includes('LIMITED_NUMBER_OF_SERVICE_REQUESTS')) {
+            quotaExceeded = true
+            throw new Error('QUOTA: 일일 트래픽 한도 초과')
+          }
+          throw new Error(`인증/권한 오류: ${reason}`)
+        }
         throw new Error(`예상치 못한 XML 응답 (${op})`)
       }
 
@@ -93,6 +114,10 @@ async function call(base, op, params, { retries = 3 } = {}) {
       const header = json?.response?.header
       if (header?.resultCode && header.resultCode !== '0000') {
         if (header.resultCode === '03') return [] // 데이터 없음
+        if (header.resultCode === '22') {
+          quotaExceeded = true
+          throw new Error('QUOTA: 일일 트래픽 한도 초과')
+        }
         throw new Error(`${op} 오류 ${header.resultCode}: ${header.resultMsg}`)
       }
 
@@ -163,10 +188,37 @@ async function fetchFestivals() {
       const span = (toDate(f.end) - toDate(f.start)) / 86400000
       return span >= 1 && span <= 30
     })
-    .slice(0, FESTIVAL_LIMIT)
+  // 지정한 이름을 먼저 세우고, 남는 자리를 원래 순서로 채운다
+  const pinned = INCLUDE.length
+    ? festivals.filter((f) => INCLUDE.some((k) => f.title.includes(k)))
+    : []
+  const rest = festivals.filter((f) => !pinned.includes(f))
+  const picked =
+    FESTIVAL_LIMIT > 0
+      ? [...pinned, ...rest].slice(0, Math.max(FESTIVAL_LIMIT, pinned.length))
+      : [...pinned, ...rest]
 
-  console.log(`  ✓ 축제 ${festivals.length}건`)
-  return festivals
+  if (INCLUDE.length) {
+    for (const k of INCLUDE) {
+      const hit = pinned.filter((f) => f.title.includes(k))
+      if (hit.length) {
+        for (const f of hit) console.log(`  · 지정 포함 — ${f.title} (${f.start}~${f.end})`)
+      } else {
+        // 조용히 빠지면 왜 없는지 알 길이 없다. 원인을 좁혀서 알려준다.
+        const anywhere = rows.filter((r) => String(r.title ?? '').includes(k))
+        console.log(
+          anywhere.length
+            ? `  ! "${k}" — 목록에는 있으나 기간 필터(1~30일)에서 제외됨: ${anywhere
+                .map((r) => `${r.title}(${r.eventstartdate}~${r.eventenddate})`)
+                .join(', ')}`
+            : `  ! "${k}" — ${TODAY}~${addDays(TODAY, AHEAD)} 조회 구간에 없음. --ahead 값을 늘려보세요.`,
+        )
+      }
+    }
+  }
+
+  console.log(`  ✓ 축제 ${picked.length}건`)
+  return picked
 }
 
 /* ── 2. 기초지자체 일별 방문자 수 ───────────────────────── */
@@ -182,8 +234,10 @@ async function fetchVisitors(signguCds) {
 
   const dates = Array.from({ length: days }, (_, i) => addDays(TODAY, -(i + 1)))
   let done = 0
+  let failed = 0
 
   await pooled(dates, 4, async (d) => {
+    if (quotaExceeded) { done++; return }
     try {
       const rows = await call(DATALAB, 'locgoRegnVisitrDDList', {
         startYmd: d,
@@ -204,10 +258,21 @@ async function fetchVisitors(signguCds) {
         bucket.set(d, cur)
       }
     } catch (err) {
-      console.warn(`\n  ! ${d} 수집 실패: ${err.message}`)
+      failed++
+      // 진행률 줄에 묻히지 않도록 줄을 비우고 출력한다
+      if (failed <= 3 || quotaExceeded) {
+        process.stdout.write('\r' + ' '.repeat(40) + '\r')
+        console.warn(`  ! ${d} 수집 실패: ${err.message}`)
+      }
     }
     progress('일자', ++done, dates.length)
   })
+
+  if (failed > 0) console.warn(`  ! 실패 ${failed}건 / 전체 ${dates.length}건`)
+  if (quotaExceeded) {
+    console.error('\n✗ 일일 트래픽 한도를 초과했습니다. 자정(KST) 이후 다시 시도하세요.')
+    console.error('  기존 bundle.json 은 그대로 보존됩니다.')
+  }
 
   const visitors = {}
   for (const [cd, bucket] of store) {
@@ -326,16 +391,73 @@ const usable = ONLY_CNCTR
   : festivals.filter((f) => (visitors[f.signguCd]?.daily.length ?? 0) > 100)
 for (const f of usable) f.signguNm = visitors[f.signguCd]?.signguNm ?? f.signguNm
 
+// 이 스크립트는 축제·방문자·집중률만 받는다. 검색 트렌드와 브리핑은 별도 스크립트가 만든다.
+// 그대로 덮어쓰면 축제 하나 추가하려다 기존 7건의 트렌드·브리핑을 통째로 날린다.
+// 축제 id(contentid)는 바뀌지 않으므로, 살아남은 축제의 것만 옮겨 담는다.
+const keptIds = new Set(usable.map((f) => f.id))
+let trends
+let briefs
+if (existsSync(OUT)) {
+  try {
+    const prev = JSON.parse(readFileSync(OUT, 'utf8'))
+    const pick = (obj) =>
+      obj && typeof obj === 'object'
+        ? Object.fromEntries(Object.entries(obj).filter(([id]) => keptIds.has(id)))
+        : undefined
+    trends = pick(prev.trends)
+    briefs = pick(prev.briefs)
+    const kept = Object.keys(trends ?? {}).length + Object.keys(briefs ?? {}).length
+    if (kept) console.log(`  기존 트렌드 ${Object.keys(trends ?? {}).length}건 · 브리핑 ${Object.keys(briefs ?? {}).length}건 유지`)
+  } catch {
+    // 이전 파일이 깨져 있어도 수집 자체는 계속한다
+  }
+}
+
 const bundle = {
   generatedAt: new Date().toISOString(),
   source: 'live',
   festivals: usable,
   visitors,
   concentration,
+  ...(trends && Object.keys(trends).length ? { trends } : {}),
+  ...(briefs && Object.keys(briefs).length ? { briefs } : {}),
+}
+
+/* ── 안전장치 ──────────────────────────────────────────
+   수집이 실패했을 때 멀쩡한 기존 데이터를 덮어쓰면 복구가 불가능해진다.
+   쓸 만한 결과인지 먼저 확인하고, 쓰기 전에 백업을 남긴다. */
+const usableSeries = Object.values(visitors).filter((v) => v.daily.length > 100).length
+if (usable.length === 0 || usableSeries === 0) {
+  console.error('\n✗ 수집 결과가 비어 있어 저장하지 않았습니다.')
+  console.error(`  축제 ${usable.length}건 / 방문자 데이터가 충분한 시군구 ${usableSeries}곳`)
+  console.error(`  기존 ${OUT} 은(는) 그대로 보존됩니다.`)
+  if (quotaExceeded) console.error('  원인: 일일 트래픽 한도 초과. 자정(KST) 이후 재시도하세요.')
+  process.exit(1)
 }
 
 mkdirSync(dirname(OUT), { recursive: true })
+if (existsSync(OUT)) {
+  const backup = OUT.replace(/\.json$/, '.backup.json')
+  writeFileSync(backup, readFileSync(OUT))
+  console.log(`  이전 데이터 백업 → ${backup}`)
+}
+
+// 방문자 원자료는 시군구별 파일로 내보내고, 번들에는 목록·집중률만 남긴다.
+const visitorDir = join(dirname(OUT), 'visitors')
+mkdirSync(visitorDir, { recursive: true })
+let bytes = 0
+for (const [cd, series] of Object.entries(visitors)) {
+  const json = JSON.stringify(series)
+  bytes += json.length
+  writeFileSync(join(visitorDir, `${cd}.json`), json)
+}
+bundle.visitors = {}
+bundle.splitVisitors = true
 writeFileSync(OUT, JSON.stringify(bundle))
+console.log(
+  `  방문자 분할 저장 → ${visitorDir} (${Object.keys(visitors).length}개 · ${(bytes / 1024 / 1024).toFixed(1)}MB)`,
+)
+console.log(`  목록 요약값은 아직 비어 있습니다 — npx tsx scripts/summarize.ts 를 이어서 실행하세요.`)
 
 const elapsed = Math.round((Date.now() - started) / 1000)
 console.log(`\n✓ 수집 완료 → ${OUT}  (${elapsed}초)`)

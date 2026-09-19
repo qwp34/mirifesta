@@ -142,12 +142,32 @@ if (bundle.source !== 'live') {
   process.exit(1)
 }
 
-console.log(`\n대상 축제 ${bundle.festivals.length}건`)
+/* 전국 축제를 다 담으면 검색 트렌드 호출도 그만큼 늘어난다.
+   추가 유입이 검출되지 않은 축제는 화면에서 트렌드 패널의 쓸모가 작으므로 기본 대상에서 뺀다.
+     --all           전부
+     --only=유등,백제  이름으로 지정 */
+const ALL = process.argv.includes('--all')
+const ONLY = String(process.argv.find((a) => a.startsWith('--only='))?.slice(7) ?? '')
+  .split(',')
+  .map((x) => x.trim())
+  .filter(Boolean)
+
+const targets = bundle.festivals.filter((f) => {
+  if (ONLY.length) return ONLY.some((k) => f.title.includes(k))
+  if (ALL) return true
+  const s = bundle.summary?.[f.id]
+  return s == null || s.upliftFactor >= 1.03
+})
+
+console.log(
+  `\n전체 ${bundle.festivals.length}건 중 대상 ${targets.length}건` +
+    (ONLY.length ? ` (--only=${ONLY.join(',')})` : ALL ? ' (--all)' : ' — 추가 유입이 검출된 축제'),
+)
 
 const trends = {}
 let failed = 0
 
-for (const f of bundle.festivals) {
+for (const f of targets) {
   try {
     const t = await fetchTrend(f)
     if (t.points.length === 0) {
@@ -172,7 +192,8 @@ if (Object.keys(trends).length === 0) {
 }
 
 writeFileSync(BUNDLE.replace(/\.json$/, '.backup.json'), readFileSync(BUNDLE))
-bundle.trends = trends
+// --only 로 일부만 다시 받을 때 나머지를 날리지 않는다
+bundle.trends = { ...(bundle.trends ?? {}), ...trends }
 writeFileSync(BUNDLE, JSON.stringify(bundle))
 
 console.log(`\n✓ 저장 완료 → ${BUNDLE}`)

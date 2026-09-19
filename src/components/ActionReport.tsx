@@ -1,6 +1,7 @@
 import type { ActionReport as Report, AdvisoryLevel } from '../lib/report'
 import { won } from '../lib/report'
 import { DOW_LABEL, dayOfWeek, formatKorean } from '../lib/date'
+import { EmptyState } from './Placeholders'
 
 function AdvisoryIcon({ level }: { level: AdvisoryLevel }) {
   if (level === 'good') {
@@ -37,6 +38,16 @@ const LEVEL_TEXT: Record<string, string> = {
 }
 
 export function ActionReport({ report }: { report: Report }) {
+  // 축제 기간이 비거나 예산이 0이면 배분할 항목 자체가 없다.
+  if (report.budgetLines.length === 0 && report.staffDays.length === 0) {
+    return (
+      <EmptyState
+        title="배분할 예산·인력 항목을 산출할 수 없습니다."
+        detail="축제 기간의 예측 일자가 비어 있거나 확정 예산이 입력되지 않았습니다."
+      />
+    )
+  }
+
   return (
     <div>
       <h2 className="report__headline">{report.headline}</h2>
@@ -99,12 +110,16 @@ export function ActionReport({ report }: { report: Report }) {
               ))}
             </tbody>
           </table>
-          <p className="method">
-            평소 방문 인구를 제외한 <strong>축제로 인한 추가 방문객</strong>에만 배치 기준을
-            적용했습니다. 평소 수요는 기존 행정 인력이 이미 감당하고 있기 때문입니다. 배치 비율은
-            법정 기준이 아니라 조정 가능한 제안값이며, 근거는 하단 <strong>산출 근거</strong>에
-            정리했습니다.
-          </p>
+          <ul className="method method__list">
+            <li>
+              적용 대상 — 평소 방문 인구를 제외한 <strong>축제로 인한 추가 방문객</strong>
+            </li>
+            <li>평소 수요는 기존 행정 인력이 이미 감당하므로 제외</li>
+            <li>
+              배치 비율은 법정 기준이 아닌 <strong>조정 가능한 제안값</strong> · 근거는 하단
+              산출 근거 참조
+            </li>
+          </ul>
         </div>
       </div>
 

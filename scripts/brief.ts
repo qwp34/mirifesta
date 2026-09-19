@@ -17,10 +17,10 @@
  * 새로운 숫자를 지어내지 못하도록 프롬프트에서 명시적으로 금지한다.
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
+import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { DataBundle, GeneratedBrief } from '../src/types'
-import { buildForecast } from '../src/lib/forecast'
+import type { DataBundle, GeneratedBrief, VisitorSeries } from '../src/types'
+import { buildForecast, UPLIFT_DETECTION_THRESHOLD } from '../src/lib/forecast'
 import { buildReport, buildBrief } from '../src/lib/report'
 import { formatKoreanFull } from '../src/lib/date'
 
@@ -242,6 +242,20 @@ if (!existsSync(BUNDLE)) {
 }
 
 const bundle: DataBundle = JSON.parse(readFileSync(BUNDLE, 'utf8'))
+
+/** 방문자 원자료는 시군구별 파일로 분할되어 있다(구형 번들은 안에 들어 있다) */
+const VISITOR_DIR = join(dirname(BUNDLE), 'visitors')
+const seriesCache = new Map<string, VisitorSeries | null>()
+function loadSeries(cd: string): VisitorSeries | null {
+  if (seriesCache.has(cd)) return seriesCache.get(cd) ?? null
+  let v: VisitorSeries | null = bundle.visitors?.[cd] ?? null
+  if (!v) {
+    const path = join(VISITOR_DIR, `${cd}.json`)
+    v = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null
+  }
+  seriesCache.set(cd, v)
+  return v
+}
 if (bundle.source !== 'live') {
   console.error('✗ 합성 데이터에는 브리핑을 생성하지 않습니다. 먼저 실데이터를 받으세요.')
   process.exit(1)
@@ -253,8 +267,36 @@ let failed = 0
 
 console.log(`\n대상 축제 ${bundle.festivals.length}건`)
 
-for (const f of bundle.festivals) {
-  const series = bundle.visitors[f.signguCd]
+/**
+ * 전국 축제를 다 담으면 브리핑 대상도 그만큼 늘어난다.
+ * 그런데 추가 유입이 검출되지 않은 축제는 쓸 내용 자체가 "미확인"뿐이라
+ * 언어모델을 부를 값어치가 없다. 규칙 기반 문장이 화면에서 대신 받아 준다.
+ *   --all          검출 여부와 무관하게 전부 생성
+ *   --only=유등,백제 이름에 이 말이 들어간 축제만 (검출 여부 무시)
+ */
+const ALL = process.argv.includes('--all')
+const ONLY = String(
+  process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length) ?? '',
+)
+  .split(',')
+  .map((x) => x.trim())
+  .filter(Boolean)
+
+const targets = bundle.festivals.filter((f) => {
+  if (ONLY.length) return ONLY.some((k) => f.title.includes(k))
+  if (ALL) return true
+  const s = bundle.summary?.[f.id]
+  // summary 가 없으면(구형 번들) 예전처럼 전부 대상으로 둔다
+  return s == null || s.upliftFactor >= UPLIFT_DETECTION_THRESHOLD
+})
+
+console.log(
+  `\n전체 ${bundle.festivals.length}건 중 대상 ${targets.length}건` +
+    (ONLY.length ? ` (--only=${ONLY.join(',')})` : ALL ? ' (--all)' : ' — 추가 유입이 검출된 축제'),
+)
+
+for (const f of targets) {
+  const series = loadSeries(f.signguCd)
   if (!series || series.daily.length < 100) {
     console.log(`  · ${f.title} — 방문자 데이터 부족, 건너뜀`)
     continue
@@ -316,7 +358,9 @@ if (Object.keys(briefs).length === 0) {
 }
 
 writeFileSync(BUNDLE.replace(/\.json$/, '.backup.json'), readFileSync(BUNDLE))
-bundle.briefs = briefs
+// 일부만 다시 만드는 경우(--only)에 나머지를 날리지 않는다.
+// 대상에서 빠진 축제의 브리핑은 그대로 두고, 새로 만든 것만 덮어쓴다.
+bundle.briefs = { ...(bundle.briefs ?? {}), ...briefs }
 writeFileSync(BUNDLE, JSON.stringify(bundle))
 
 console.log(`\n✓ 저장 완료 → ${BUNDLE}`)

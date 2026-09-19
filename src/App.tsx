@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { DataBundle, Forecast } from './types'
+import type { DataBundle, VisitorSeries } from './types'
 import { buildForecast, isUpliftDetected } from './lib/forecast'
 import type { Brief } from './lib/report'
 import { buildReport, buildBrief, briefLevel, DEFAULT_STAFF_PER_1000 } from './lib/report'
@@ -16,6 +16,7 @@ import { KpiRow } from './components/KpiRow'
 import { ForecastChart } from './components/ForecastChart'
 import { CongestionCalendar } from './components/CongestionCalendar'
 import { ActionReport } from './components/ActionReport'
+import { DashboardSkeleton, EmptyState } from './components/Placeholders'
 
 const DEFAULT_BUDGET = 300_000_000
 
@@ -30,6 +31,11 @@ export default function App() {
   // 수용 한계(만 명). 비워두면 과거 실적으로 추정한다 — 담당자가 자기 숫자를 아는 경우에만 쓴다.
   const [capacityInput, setCapacityInput] = useState('')
   const [sources, setSources] = useState<SourcesRequest | null>(null)
+  // 방문자 원자료는 시군구 1곳당 약 52KB 다. 전국을 한꺼번에 받으면 첫 화면이 몇 MB를 기다린다.
+  // 그래서 선택한 축제의 시군구만 받아 캐시에 쌓는다. 한 번 받은 곳은 다시 받지 않는다.
+  const [seriesCache, setSeriesCache] = useState<Record<string, VisitorSeries>>({})
+  const [loadingCd, setLoadingCd] = useState<string | null>(null)
+  const [seriesError, setSeriesError] = useState<string | null>(null)
 
   // 빈 문자열·NaN 은 0 으로 떨어뜨려 아래 계산이 NaN 으로 번지지 않게 한다
   const toNumber = (v: string) => {
@@ -51,7 +57,11 @@ export default function App() {
         if (!r.ok) throw new Error(`데이터를 불러오지 못했습니다 (${r.status})`)
         return r.json()
       })
-      .then((b: DataBundle) => setBundle(b))
+      .then((b: DataBundle) => {
+        setBundle(b)
+        // 분할 이전 형식(방문자가 번들 안에 들어 있는 경우)도 그대로 동작해야 한다
+        if (b.visitors && Object.keys(b.visitors).length) setSeriesCache(b.visitors)
+      })
       .catch((e: Error) => setError(e.message))
   }, [])
 
@@ -59,38 +69,65 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
 
-  // 모든 축제의 예측을 한 번에 만들어 둔다 — 목록에 증폭 배수를 띄우고,
-  // 효과가 가장 뚜렷한 축제를 기본으로 열기 위해서.
-  const forecasts = useMemo(() => {
-    const m = new Map<string, Forecast>()
-    if (!bundle) return m
-    for (const f of bundle.festivals) {
-      const s = bundle.visitors[f.signguCd]
-      if (!s || s.daily.length < 100) continue
-      // 수용 한계는 선택한 축제에만 적용한다. 다른 지자체의 한계까지 바꿀 근거는 없다.
-      m.set(
-        f.id,
-        buildForecast(
-          f,
-          s,
-          bundle.concentration[f.signguCd],
-          f.id === selectedId ? capacityOverride : undefined,
-        ),
-      )
-    }
-    return m
-  }, [bundle, selectedId, capacityOverride])
+  // 축제를 바꾸면 '그 축제에 매인 값'은 따라가면 안 된다.
+  // 공주시 축제장의 수용 한계 8만 명을 강릉 축제에 그대로 물려주면 혼잡도가 통째로 거짓말이 된다.
+  // 예산도 축제별로 배정되는 돈이므로 기본값으로 되돌린다.
+  // 반대로 '안전요원 1,000명당 N명'은 축제가 아니라 지자체의 배치 기준이므로 그대로 둔다.
+  useEffect(() => {
+    if (!selectedId) return
+    setCapacityInput('')
+    setBudgetInput(String(DEFAULT_BUDGET / 100_000_000))
+  }, [selectedId])
+
+  // 목록 정렬·표시는 수집 시점에 계산해 둔 요약값을 쓴다(scripts/summarize.ts).
+  const summary = bundle?.summary ?? {}
 
   // 기본 선택: 축제 순증이 가장 큰 축제
   useEffect(() => {
-    if (selectedId || forecasts.size === 0) return
-    const best = [...forecasts.values()].sort((a, b) => b.upliftVisitors - a.upliftVisitors)[0]
-    if (best) setSelectedId(best.festival.id)
-  }, [forecasts, selectedId])
+    if (selectedId || !bundle || bundle.festivals.length === 0) return
+    const ranked = [...bundle.festivals].sort(
+      (a, b) => (summary[b.id]?.upliftVisitors ?? -1) - (summary[a.id]?.upliftVisitors ?? -1),
+    )
+    setSelectedId(ranked[0].id)
+    // summary 는 bundle 에서 파생되므로 의존성에 따로 넣지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bundle, selectedId])
 
   const selected = bundle?.festivals.find((f) => f.id === selectedId) ?? null
-  const series = selected ? bundle?.visitors[selected.signguCd] : undefined
-  const forecast = selectedId ? (forecasts.get(selectedId) ?? null) : null
+  const series = selected ? seriesCache[selected.signguCd] : undefined
+
+  // 선택한 축제의 시군구 원자료를 필요할 때 받아온다
+  useEffect(() => {
+    const cd = selected?.signguCd
+    if (!bundle || !cd || seriesCache[cd]) return
+    let cancelled = false
+    setLoadingCd(cd)
+    setSeriesError(null)
+    fetch(`${import.meta.env.BASE_URL}data/visitors/${cd}.json`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`방문자 데이터를 불러오지 못했습니다 (${r.status})`)
+        return r.json()
+      })
+      .then((v: VisitorSeries) => {
+        if (cancelled) return
+        setSeriesCache((prev) => ({ ...prev, [cd]: v }))
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setSeriesError(e.message)
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCd(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [bundle, selected?.signguCd, seriesCache])
+
+  // 예측은 선택한 축제 하나만 만든다. 목록에 필요한 값은 이미 summary 에 있다.
+  const forecast = useMemo(() => {
+    if (!selected || !series || series.daily.length < 100 || !bundle) return null
+    return buildForecast(selected, series, bundle.concentration[selected.signguCd], capacityOverride)
+  }, [selected, series, bundle, capacityOverride])
 
   const trendRaw = selected ? bundle?.trends?.[selected.id] : undefined
   const trend = useMemo(
@@ -132,7 +169,39 @@ export default function App() {
     )
   }
 
-  if (!bundle) return <div className="loading">데이터를 불러오는 중…</div>
+  // 번들을 받아오는 동안. 흰 화면 대신 실제 레이아웃의 뼈대를 세워
+  // 데이터가 도착했을 때 화면이 튀지 않게 한다.
+  if (!bundle) {
+    return (
+      <div className="app">
+        <header className="topbar">
+          <div className="brand">
+            <span className="brand__mark">
+              미리<em>페스타</em>
+            </span>
+            <span className="brand__tag">지자체 축제 수요 예측 · 예산 배분 대시보드</span>
+          </div>
+        </header>
+        <div className="layout">
+          <div className="sidebar" aria-hidden="true">
+            <span className="skel" style={{ width: '40%', height: 12 }} />
+            <div style={{ marginTop: 10 }}>
+              <span className="skel" style={{ width: '100%', height: 72 }} />
+            </div>
+            <div className="skel-lines" style={{ marginTop: 28 }}>
+              <span className="skel" style={{ width: '54%', height: 13 }} />
+              <span className="skel" style={{ width: '68%', height: 13 }} />
+              <span className="skel" style={{ width: '48%', height: 13 }} />
+            </div>
+          </div>
+          <DashboardSkeleton />
+        </div>
+        <p className="sr-only" role="status">
+          데이터를 불러오는 중입니다.
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div className="app">
@@ -155,6 +224,19 @@ export default function App() {
             {bundle.source === 'live' ? '실데이터' : '합성 데이터'}
           </span>
           <span>수집 {new Date(bundle.generatedAt).toLocaleDateString('ko-KR')}</span>
+          <button type="button" className="toggle print-btn" onClick={() => window.print()}>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M6 8V3.6h8V8" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+              <path
+                d="M4.4 8h11.2c.7 0 1.2.5 1.2 1.2v4.2c0 .6-.5 1.2-1.2 1.2H14V12H6v2.6H4.4c-.7 0-1.2-.6-1.2-1.2V9.2c0-.7.5-1.2 1.2-1.2z"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+              <path d="M6 12h8v4.4H6V12z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+            </svg>
+            보고서 인쇄
+          </button>
           <div className="theme-switch" role="group" aria-label="화면 모드">
             {(
               [
@@ -187,7 +269,7 @@ export default function App() {
         <div className="sidebar">
           <FestivalPicker
             festivals={bundle.festivals}
-            forecasts={forecasts}
+            summary={summary}
             selectedId={selectedId}
             onSelect={setSelectedId}
           />
@@ -217,12 +299,48 @@ export default function App() {
         </div>
 
         <div className="stack">
-          {!selected || !forecast || !report || !brief ? (
+          {/* 인쇄물은 화면을 떠나 결재판에 올라간다. 무슨 축제의 언제 기준 자료인지
+              종이 자체에 남지 않으면 문서로 쓸 수 없다. */}
+          {selected && forecast && (
+            <div className="print-head">
+              <h1>{selected.title} 수요 예측 · 예산 배분 리포트</h1>
+              <p>
+                {selected.signguNm} · 개최 {formatKoreanFull(selected.start)} ~{' '}
+                {formatKoreanFull(selected.end)}
+              </p>
+              <p>
+                한국관광공사 관광 빅데이터 기준 {new Date(bundle.generatedAt).toLocaleDateString('ko-KR')}{' '}
+                수집 · 출력 {new Date().toLocaleDateString('ko-KR')} · 미리페스타
+              </p>
+            </div>
+          )}
+          {loadingCd || (selected && !series && !seriesError) ? (
+            // 시군구 원자료를 받아오는 동안. 화면이 비지 않게 실제 패널 모양을 세워 둔다.
+            <>
+              <DashboardSkeleton inline />
+              <p className="sr-only" role="status">
+                {selected?.signguNm ?? '선택한 지역'}의 방문자 데이터를 불러오는 중입니다.
+              </p>
+            </>
+          ) : seriesError ? (
             <div className="card">
               <div className="card__body">
-                <p style={{ color: 'var(--text-muted)' }}>
-                  선택한 축제의 방문자 데이터가 없어 예측을 만들 수 없습니다.
-                </p>
+                <EmptyState
+                  title="방문자 데이터를 불러오지 못했습니다."
+                  detail={`${seriesError} 잠시 후 다시 선택하거나 새로고침하십시오.`}
+                />
+              </div>
+            </div>
+          ) : !selected || !forecast || !report || !brief ? (
+            <div className="card">
+              <div className="card__body">
+                <EmptyState
+                  detail={
+                    selected
+                      ? `${selected.signguNm}의 일별 방문자 데이터가 100일 미만입니다. 계절성과 요일 주기를 학습할 표본이 모자라, 근거 없는 수치를 만들어내는 대신 예측을 제공하지 않습니다.`
+                      : '좌측에서 담당 축제를 선택하십시오.'
+                  }
+                />
               </div>
             </div>
           ) : (
@@ -282,11 +400,16 @@ export default function App() {
                 </div>
                 <div className="card__body">
                   <ForecastChart forecast={forecast} />
-                  <p className="method">
-                    예측 = 축제가 없을 때의 예상 방문(요일·월 패턴 × 연간 추세) × (1 + (평소 대비
-                    배수 − 1) × 기간 가중). 평소 대비{' '}
-                    <strong>{forecast.upliftFactor.toFixed(2)}배</strong> — {forecast.upliftBasis}
-                  </p>
+                  <ul className="method method__list">
+                    <li>
+                      산출식 — 축제가 없을 때의 예상 방문(요일·월 패턴 × 연간 추세) × (1 + (평소
+                      대비 배수 − 1) × 기간 가중)
+                    </li>
+                    <li>
+                      평소 대비 <strong>{forecast.upliftFactor.toFixed(2)}배</strong> —{' '}
+                      {forecast.upliftBasis}
+                    </li>
+                  </ul>
                 </div>
               </section>
 

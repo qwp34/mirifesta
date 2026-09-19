@@ -53,12 +53,34 @@ export interface FestivalTrend {
   points: { d: string; ratio: number }[]
 }
 
+/**
+ * 축제 목록에 띄울 한 줄 요약.
+ *
+ * 전국 축제를 다 담으면 방문자 원자료가 수 MB가 되어 첫 화면이 늦어진다.
+ * 그래서 원자료는 시군구별 파일로 쪼개 필요할 때만 받고,
+ * 목록 정렬·표시에 필요한 값만 수집 시점에 미리 계산해 여기 담는다.
+ */
+export interface FestivalSummary {
+  upliftFactor: number
+  upliftVisitors: number
+  peakCongestion: number
+  peakLevel: CongestionLevel
+}
+
 export interface DataBundle {
   generatedAt: string
   /** live = 실제 API 수집분, mock = 개발용 합성 데이터 */
   source: 'live' | 'mock'
   festivals: Festival[]
+  /**
+   * 시군구별 방문자 원자료.
+   * 분할 저장(data/visitors/<시군구코드>.json)일 때는 비어 있고, 선택 시 채워진다.
+   */
   visitors: Record<string, VisitorSeries>
+  /** 분할 저장을 쓰는 번들인지 — true 면 앱이 시군구 파일을 따로 받아온다 */
+  splitVisitors?: boolean
+  /** 목록 표시용 사전 계산값 (분할 저장일 때 필수) */
+  summary?: Record<string, FestivalSummary>
   concentration: Record<string, ConcentrationSeries>
   /** 네이버 검색 트렌드 (선택) — fetch-trends.mjs 로 수집 */
   trends?: Record<string, FestivalTrend>

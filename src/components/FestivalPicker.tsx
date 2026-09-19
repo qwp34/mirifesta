@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Festival, Forecast } from '../types'
+import type { Festival, FestivalSummary } from '../types'
 import { formatKorean } from '../lib/date'
-import { isUpliftDetected } from '../lib/forecast'
+import { UPLIFT_DETECTION_THRESHOLD } from '../lib/forecast'
 
 interface Props {
   festivals: Festival[]
-  forecasts: Map<string, Forecast>
+  /**
+   * 축제별 사전 계산 요약.
+   * 원자료는 선택한 시군구만 받아오므로, 목록 정렬·표시는 이 값에 의존한다.
+   */
+  summary: Record<string, FestivalSummary>
   selectedId: string
   onSelect: (id: string) => void
 }
@@ -17,13 +21,13 @@ interface Props {
  * 평소에는 선택한 축제만 보여주고, 바꿀 때만 펼친다. 펼치면 증폭이 큰 순으로 정렬된
  * 전체 목록이 그대로 나오므로 "어느 축제가 급한가"를 비교하는 용도로도 여전히 쓸 수 있다.
  */
-export function FestivalPicker({ festivals, forecasts, selectedId, onSelect }: Props) {
+export function FestivalPicker({ festivals, summary, selectedId, onSelect }: Props) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
 
   const selected = festivals.find((f) => f.id === selectedId)
-  const selectedForecast = selectedId ? forecasts.get(selectedId) : undefined
+  const selectedForecast = selectedId ? summary[selectedId] : undefined
 
   const filtered = useMemo(() => {
     const q = query.trim()
@@ -33,10 +37,9 @@ export function FestivalPicker({ festivals, forecasts, selectedId, onSelect }: P
         )
       : festivals
     return [...base].sort(
-      (a, b) =>
-        (forecasts.get(b.id)?.upliftVisitors ?? -1) - (forecasts.get(a.id)?.upliftVisitors ?? -1),
+      (a, b) => (summary[b.id]?.upliftVisitors ?? -1) - (summary[a.id]?.upliftVisitors ?? -1),
     )
-  }, [festivals, query, forecasts])
+  }, [festivals, query, summary])
 
   // 펼치면 바로 검색할 수 있게 포커스를 옮긴다
   useEffect(() => {
@@ -50,10 +53,10 @@ export function FestivalPicker({ festivals, forecasts, selectedId, onSelect }: P
   }
 
   function summaryOf(id: string): string {
-    const fc = forecasts.get(id)
-    if (!fc) return '데이터 없음'
-    return isUpliftDetected(fc)
-      ? `평소 대비 ${fc.upliftFactor.toFixed(2)}배 · 추가 ${fc.upliftVisitors.toLocaleString('ko-KR')}명`
+    const s = summary[id]
+    if (!s) return '데이터 없음'
+    return s.upliftFactor >= UPLIFT_DETECTION_THRESHOLD
+      ? `평소 대비 ${s.upliftFactor.toFixed(2)}배 · 추가 ${s.upliftVisitors.toLocaleString('ko-KR')}명`
       : '추가 유입 미확인'
   }
 
@@ -87,7 +90,7 @@ export function FestivalPicker({ festivals, forecasts, selectedId, onSelect }: P
             {selectedId && (
               <span
                 className={`picker__uplift${
-                  selectedForecast && isUpliftDetected(selectedForecast)
+                  selectedForecast && selectedForecast.upliftFactor >= UPLIFT_DETECTION_THRESHOLD
                     ? ''
                     : ' picker__uplift--none'
                 }`}
@@ -126,8 +129,8 @@ export function FestivalPicker({ festivals, forecasts, selectedId, onSelect }: P
             ) : (
               <ul className="picker__list">
                 {filtered.map((f) => {
-                  const fc = forecasts.get(f.id)
-                  const detected = fc != null && isUpliftDetected(fc)
+                  const s = summary[f.id]
+                  const detected = s != null && s.upliftFactor >= UPLIFT_DETECTION_THRESHOLD
                   return (
                     <li key={f.id}>
                       <button

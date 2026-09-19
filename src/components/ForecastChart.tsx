@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import type { Forecast } from '../types'
 import { DOW_LABEL, formatKoreanFull } from '../lib/date'
 import { manCount, manTick } from '../lib/format'
+import { EmptyState } from './Placeholders'
 
 const W = 900
 const H = 330
@@ -27,6 +28,8 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
 
   const days = forecast.days
   const n = days.length
+  // 예측 일자가 비면 아래 Math.max(...[]) 가 -Infinity 를 만들고 차트가 통째로 깨진다.
+  const usable = n > 0
 
   const { ticks, x, y } = useMemo(() => {
     const values = days.flatMap((d) => [d.predicted, d.baseline ?? 0])
@@ -100,6 +103,10 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
   }
 
   const hovered = hover != null ? days[hover] : null
+
+  if (!usable) {
+    return <EmptyState title="예측 일자를 만들 수 없어 그래프를 표시하지 않습니다." />
+  }
 
   return (
     <div className="chart-wrap" ref={wrapRef}>

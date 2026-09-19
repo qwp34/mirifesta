@@ -230,15 +230,24 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
         </div>
       )}
 
-      <p className="method">
-        네이버 데이터랩 <strong>{analysis.keyword}</strong> 검색량. 값은 조회 구간 내 최대치를 100으로
-        둔 <strong>상대 지수</strong>이므로 방문객 수로 환산하지 않고 관심도의 시점 변화만 읽습니다.
-        축제 개최일은 해마다 옮겨 다니므로, 작년 곡선은 달력 날짜가 아니라{' '}
-        <strong>작년 검색 정점</strong>을 개막 시점에 맞춰 정렬했습니다.
+      <ul className="method method__list">
+        <li>
+          출처 — 네이버 데이터랩 <strong>{analysis.keyword}</strong> 검색량
+        </li>
+        <li>
+          조회 구간 최대치를 100으로 둔 <strong>상대 지수</strong> · 방문객 수로 환산하지 않음
+        </li>
+        <li>
+          작년 곡선은 달력 날짜가 아니라 <strong>작년 검색 정점</strong>을 개막 시점에 정렬 (개최일이
+          해마다 이동)
+        </li>
         {analysis.thisYear.length > 0 && (
-          <> 올해 데이터는 오늘({formatKoreanFull(analysis.thisYear[analysis.thisYear.length - 1].d)})까지입니다.</>
+          <li>
+            올해 데이터 기준일 —{' '}
+            {formatKoreanFull(analysis.thisYear[analysis.thisYear.length - 1].d)}
+          </li>
         )}
-      </p>
+      </ul>
     </div>
   )
 }
