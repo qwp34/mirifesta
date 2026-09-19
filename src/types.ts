@@ -62,6 +62,15 @@ export interface DataBundle {
   concentration: Record<string, ConcentrationSeries>
   /** 네이버 검색 트렌드 (선택) — fetch-trends.mjs 로 수집 */
   trends?: Record<string, FestivalTrend>
+  /** 언어모델이 사전 생성한 브리핑 (선택) — generate-brief.ts 로 생성 */
+  briefs?: Record<string, GeneratedBrief>
+}
+
+export interface GeneratedBrief {
+  verdict: string
+  lines: { kind: 'risk' | 'action' | 'advice'; text: string }[]
+  model: string
+  generatedAt: string
 }
 
 export type CongestionLevel = 'low' | 'normal' | 'high' | 'critical'

@@ -198,9 +198,22 @@ body {
 
 /* ── 축제 선택 ───────────────────────────── */
 
-.picker {
+.sidebar {
   position: sticky;
   top: 76px;
+  min-width: 0;
+  /* 축제 목록과 목차를 합친 높이가 화면을 넘으면 사이드바 전체가 스크롤된다 */
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 .picker__search {
@@ -226,8 +239,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  max-height: calc(100vh - 220px);
-  overflow-y: auto;
 }
 
 .picker__item {
@@ -997,6 +1008,162 @@ body {
 }
 .advisory--good .advisory__icon {
   color: var(--good);
+}
+
+/* ── 모달 ────────────────────────────────── */
+
+.modal {
+  width: min(880px, calc(100vw - 32px));
+  max-height: min(80vh, 760px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+
+.modal::backdrop {
+  background: rgba(11, 11, 11, 0.45);
+}
+
+.modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--grid);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+.modal__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.modal__sub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.modal__close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.modal__close:hover {
+  color: var(--text-primary);
+}
+
+.modal__close svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.modal__body {
+  padding: 18px 20px 22px;
+  overflow-y: auto;
+  max-height: calc(min(80vh, 760px) - 78px);
+}
+
+.brief__eyebrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brief__sources-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 3px 9px 3px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.brief__sources-btn:hover {
+  color: var(--text-primary);
+}
+
+.brief__sources-btn svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.brief__inline-link {
+  font: inherit;
+  font-size: inherit;
+  color: var(--series-mirifesta);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── 목차 ────────────────────────────────── */
+
+.section-nav {
+  margin-top: 16px;
+}
+
+.section-nav__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.section-nav__list a {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: background 0.12s ease;
+}
+
+.section-nav__list a:hover {
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+}
+
+/* 앵커로 이동했을 때 상단 바에 가리지 않도록 */
+[id='brief'],
+[id='forecast'],
+[id='trend'],
+[id='congestion'],
+[id='budget'],
+[id='sources'] {
+  scroll-margin-top: 76px;
 }
 
 /* ── 산출 근거 ───────────────────────────── */

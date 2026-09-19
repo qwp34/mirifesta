@@ -1,0 +1,230 @@
+/**
+ * 언어모델 브리핑 사전 생성
+ *
+ * 왜 사전 생성인가:
+ *   이 서비스는 정적 사이트다. 브라우저에서 LLM API를 직접 부르면 키가 노출되고,
+ *   사용자가 화면을 열 때마다 호출 비용이 발생한다.
+ *   수집 단계에서 축제별 브리핑을 한 번 만들어 bundle.json 에 넣어 두면
+ *   키는 로컬에만 있고, 런타임 비용은 0이며, 화면은 즉시 뜬다.
+ *
+ * 실행:
+ *   1) .env 에 아래 중 하나를 넣는다
+ *        GEMINI_API_KEY=...     (https://aistudio.google.com — 무료 티어)
+ *        OPENAI_API_KEY=...     (https://platform.openai.com — 선불 충전 필요)
+ *   2) npm run gen:brief
+ *
+ * 수치는 모두 우리 예측 모델이 산출한 값이고, 모델은 그 수치를 문장으로 옮기기만 한다.
+ * 새로운 숫자를 지어내지 못하도록 프롬프트에서 명시적으로 금지한다.
+ */
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { DataBundle, GeneratedBrief } from '../src/types'
+import { buildForecast } from '../src/lib/forecast'
+import { buildReport, buildBrief } from '../src/lib/report'
+import { formatKoreanFull } from '../src/lib/date'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const BUNDLE = resolve(ROOT, 'public/data/bundle.json')
+
+/* ── 환경변수 ──────────────────────────────────────── */
+
+const envPath = resolve(ROOT, '.env')
+if (existsSync(envPath)) {
+  for (const line of readFileSync(envPath, 'utf8').split('\n')) {
+    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/i)
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].trim().replace(/^["']|["']$/g, '')
+  }
+}
+
+const GEMINI_KEY = process.env.GEMINI_API_KEY
+const OPENAI_KEY = process.env.OPENAI_API_KEY
+
+if (!GEMINI_KEY && !OPENAI_KEY) {
+  console.error('✗ LLM API 키가 없습니다. .env 에 아래 중 하나를 넣어주세요.')
+  console.error('    GEMINI_API_KEY=...   (aistudio.google.com — 카드 없이 무료)')
+  console.error('    OPENAI_API_KEY=...   (platform.openai.com — 선불 충전 필요)')
+  process.exit(1)
+}
+
+const GEMINI_MODELS = [process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(
+  Boolean,
+) as string[]
+const OPENAI_MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini'
+
+let usedModel = ''
+let calls = 0
+
+/* ── 모델 호출 ─────────────────────────────────────── */
+
+async function callGemini(prompt: string): Promise<string> {
+  let lastErr: Error | null = null
+  for (const model of GEMINI_MODELS) {
+    try {
+      calls++
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.3, responseMimeType: 'application/json' },
+          }),
+        },
+      )
+      const text = await res.text()
+      if (!res.ok) throw new Error(`HTTP ${res.status} — ${text.slice(0, 200)}`)
+      const json = JSON.parse(text)
+      const out = json?.candidates?.[0]?.content?.parts?.[0]?.text
+      if (!out) throw new Error('빈 응답')
+      usedModel = model
+      return out
+    } catch (err) {
+      lastErr = err as Error
+      // 모델명이 틀린 경우 다음 후보로
+    }
+  }
+  throw lastErr ?? new Error('Gemini 호출 실패')
+}
+
+async function callOpenAI(prompt: string): Promise<string> {
+  calls++
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${OPENAI_KEY}`,
+    },
+    body: JSON.stringify({
+      model: OPENAI_MODEL,
+      temperature: 0.3,
+      response_format: { type: 'json_object' },
+      messages: [{ role: 'user', content: prompt }],
+    }),
+  })
+  const text = await res.text()
+  if (!res.ok) throw new Error(`HTTP ${res.status} — ${text.slice(0, 200)}`)
+  const json = JSON.parse(text)
+  const out = json?.choices?.[0]?.message?.content
+  if (!out) throw new Error('빈 응답')
+  usedModel = OPENAI_MODEL
+  return out
+}
+
+const complete = GEMINI_KEY ? callGemini : callOpenAI
+console.log(`모델: ${GEMINI_KEY ? 'Google Gemini' : `OpenAI ${OPENAI_MODEL}`}`)
+
+/* ── 프롬프트 ─────────────────────────────────────── */
+
+function buildPrompt(facts: Record<string, unknown>): string {
+  return `당신은 기초지자체 축제 담당 공무원을 돕는 분석가입니다.
+아래 [분석 결과]는 방문 수요 예측 모델이 산출한 확정 수치입니다.
+이 수치만 사용해 결재 문서에 그대로 옮길 수 있는 브리핑을 작성하세요.
+
+지켜야 할 규칙:
+1. [분석 결과]에 없는 숫자를 만들어내지 마십시오. 추정, 반올림, 외부 지식 추가 금지.
+2. 세 줄은 각각 다른 정보를 담아야 합니다. 같은 사실을 반복하지 마십시오.
+   - risk: 언제 얼마나 붐비는지, 그것이 왜 문제인지
+   - action: 인력과 예산을 어떻게 나눌지 (구체적 숫자 포함)
+   - advice: 위 두 줄에 없는 추가 권고 한 가지
+3. 문체는 공문서에 맞게 간결한 서술형("~합니다", "~하십시오")을 쓰고, 과장이나 감탄을 넣지 마십시오.
+4. verdict는 한 문장으로 상황을 규정합니다. 20자 내외로 짧게.
+5. 각 줄은 120자를 넘기지 마십시오.
+
+[분석 결과]
+${JSON.stringify(facts, null, 2)}
+
+다음 JSON 형식으로만 응답하십시오:
+{"verdict":"...","lines":[{"kind":"risk","text":"..."},{"kind":"action","text":"..."},{"kind":"advice","text":"..."}]}`
+}
+
+/* ── 실행 ─────────────────────────────────────────── */
+
+if (!existsSync(BUNDLE)) {
+  console.error(`✗ ${BUNDLE} 이 없습니다. 먼저 npm run fetch:data 를 실행하세요.`)
+  process.exit(1)
+}
+
+const bundle: DataBundle = JSON.parse(readFileSync(BUNDLE, 'utf8'))
+if (bundle.source !== 'live') {
+  console.error('✗ 합성 데이터에는 브리핑을 생성하지 않습니다. 먼저 실데이터를 받으세요.')
+  process.exit(1)
+}
+
+const DEFAULT_BUDGET = 300_000_000
+const briefs: Record<string, GeneratedBrief> = {}
+let failed = 0
+
+console.log(`\n대상 축제 ${bundle.festivals.length}건`)
+
+for (const f of bundle.festivals) {
+  const series = bundle.visitors[f.signguCd]
+  if (!series || series.daily.length < 100) {
+    console.log(`  · ${f.title} — 방문자 데이터 부족, 건너뜀`)
+    continue
+  }
+
+  const forecast = buildForecast(f, series, bundle.concentration[f.signguCd])
+  const report = buildReport(forecast, series, DEFAULT_BUDGET)
+  const fallback = buildBrief(forecast, report)
+
+  const facts = {
+    축제명: f.title,
+    개최지: f.signguNm,
+    개최기간: `${formatKoreanFull(f.start)} ~ ${formatKoreanFull(f.end)}`,
+    예상_추가_방문객: forecast.upliftVisitors,
+    평소_대비_배수: Number(forecast.upliftFactor.toFixed(2)),
+    가장_붐비는_날: formatKoreanFull(forecast.peak.d),
+    그날_예상_방문객: forecast.peak.predicted,
+    그날_혼잡도_퍼센트: forecast.peak.congestion,
+    과거_최대_수용_실적: forecast.capacity,
+    수용한계_초과일수: report.staffDays.filter((s) => s.level === 'critical').length,
+    피크일_안전요원: report.staffPeak,
+    최소일_안전요원: Math.min(...report.staffDays.map((s) => s.staff)),
+    예산_배분: report.budgetLines.map((b) => ({
+      항목: b.item,
+      비율퍼센트: Math.round(b.ratio * 100),
+    })),
+    관측된_리스크: report.advisories.map((a) => `${a.title}: ${a.body}`),
+  }
+
+  try {
+    const raw = await complete(buildPrompt(facts))
+    const parsed = JSON.parse(raw.trim().replace(/^```json\s*|\s*```$/g, ''))
+    if (!parsed.verdict || !Array.isArray(parsed.lines) || parsed.lines.length !== 3) {
+      throw new Error('형식이 맞지 않음')
+    }
+    briefs[f.id] = {
+      verdict: String(parsed.verdict),
+      lines: parsed.lines.map((l: { kind: string; text: string }) => ({
+        kind: (['risk', 'action', 'advice'].includes(l.kind) ? l.kind : 'advice') as
+          | 'risk'
+          | 'action'
+          | 'advice',
+        text: String(l.text),
+      })),
+      model: usedModel,
+      generatedAt: new Date().toISOString(),
+    }
+    console.log(`  ✓ ${f.title} — ${parsed.verdict}`)
+  } catch (err) {
+    failed++
+    console.warn(`  ! ${f.title} 실패: ${(err as Error).message} — 규칙 기반 문장을 유지합니다`)
+    void fallback
+  }
+}
+
+if (Object.keys(briefs).length === 0) {
+  console.error('\n✗ 생성된 브리핑이 없어 저장하지 않았습니다. 기존 데이터는 보존됩니다.')
+  process.exit(1)
+}
+
+writeFileSync(BUNDLE.replace(/\.json$/, '.backup.json'), readFileSync(BUNDLE))
+bundle.briefs = briefs
+writeFileSync(BUNDLE, JSON.stringify(bundle))
+
+console.log(`\n✓ 저장 완료 → ${BUNDLE}`)
+console.log(`  브리핑 ${Object.keys(briefs).length}건${failed ? ` / 실패 ${failed}건` : ''} · 모델 ${usedModel}`)
+console.log(`\n── API 호출 건수 (공모전 제출 시 기재) ──`)
+console.log(`  ${usedModel}   ${calls}회`)

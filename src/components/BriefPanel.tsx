@@ -37,13 +37,23 @@ function KindIcon({ kind }: { kind: BriefLine['kind'] }) {
   )
 }
 
-export function BriefPanel({ brief }: { brief: Brief }) {
+export function BriefPanel({ brief, onOpenSources }: { brief: Brief; onOpenSources: () => void }) {
   return (
-    <section className={`brief brief--${brief.level}`}>
+    <section className={`brief brief--${brief.level}`} id="brief">
       <div className="brief__head">
-        <span className="brief__eyebrow">
-          {brief.generated ? '자동 생성 브리핑' : '핵심 브리핑'}
-        </span>
+        <div className="brief__eyebrow-row">
+          <span className="brief__eyebrow">
+            {brief.generated ? '자동 생성 브리핑' : '핵심 브리핑'}
+          </span>
+          <button type="button" className="brief__sources-btn" onClick={onOpenSources}>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="10" cy="10" r="7.4" stroke="currentColor" strokeWidth="1.6" />
+              <path d="M10 9.2v4.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <circle cx="10" cy="6.4" r="0.95" fill="currentColor" />
+            </svg>
+            산출 근거
+          </button>
+        </div>
         <h2 className="brief__verdict">{brief.verdict}</h2>
       </div>
       <ol className="brief__lines">
@@ -59,8 +69,11 @@ export function BriefPanel({ brief }: { brief: Brief }) {
       </ol>
       <p className="brief__source">
         {brief.generated
-          ? '예측 결과를 근거로 언어모델이 작성한 요약입니다. 수치는 모두 아래 분석에서 산출된 값입니다.'
-          : '아래 예측·혼잡·예산 분석에서 산출된 수치를 규칙에 따라 요약했습니다.'}
+          ? '예측 결과를 근거로 언어모델이 작성한 요약입니다. 수치는 모두 아래 분석에서 산출된 값이며, 모델이 새로 만들어낸 숫자는 없습니다.'
+          : '아래 예측·혼잡·예산 분석에서 산출된 수치를 규칙에 따라 요약했습니다.'}{' '}
+        <button type="button" className="brief__inline-link" onClick={onOpenSources}>
+          각 수치의 출처 보기
+        </button>
       </p>
     </section>
   )

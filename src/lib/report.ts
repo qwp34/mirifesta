@@ -214,18 +214,17 @@ export function buildReport(
  * 위험 → 조치 → 권고 순서로 고정해, 읽는 사람이 매번 같은 자리에서
  * 같은 종류의 정보를 찾을 수 있게 한다.
  */
+/** 브리핑 패널의 색 등급 — 사전 생성 브리핑에도 같은 기준을 적용한다 */
+export function briefLevel(forecast: Forecast): AdvisoryLevel {
+  const l = forecast.peak.level
+  return l === 'critical' ? 'critical' : l === 'high' ? 'serious' : l === 'normal' ? 'warning' : 'good'
+}
+
 export function buildBrief(forecast: Forecast, report: ActionReport): Brief {
   const peak = forecast.peak
   const lines: BriefLine[] = []
 
-  const level: AdvisoryLevel =
-    peak.level === 'critical'
-      ? 'critical'
-      : peak.level === 'high'
-        ? 'serious'
-        : peak.level === 'normal'
-          ? 'warning'
-          : 'good'
+  const level = briefLevel(forecast)
 
   const verdict =
     peak.level === 'critical'

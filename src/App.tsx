@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { DataBundle, Forecast } from './types'
 import { buildForecast, isUpliftDetected } from './lib/forecast'
-import { buildReport, buildBrief, DEFAULT_STAFF_PER_1000 } from './lib/report'
+import type { Brief } from './lib/report'
+import { buildReport, buildBrief, briefLevel, DEFAULT_STAFF_PER_1000 } from './lib/report'
 import { BriefPanel } from './components/BriefPanel'
 import { SourcesPanel } from './components/SourcesPanel'
+import { SourcesDialog } from './components/SourcesDialog'
+import { SectionNav } from './components/SectionNav'
 import { analyzeTrend } from './lib/trends'
 import { TrendPanel } from './components/TrendPanel'
 import { formatKoreanFull } from './lib/date'
@@ -21,7 +24,10 @@ export default function App() {
   const [selectedId, setSelectedId] = useState('')
   const [budgetEok, setBudgetEok] = useState(DEFAULT_BUDGET / 100_000_000)
   const [staffPer1000, setStaffPer1000] = useState(DEFAULT_STAFF_PER_1000)
-  const [theme, setTheme] = useState<'auto' | 'light' | 'dark'>('auto')
+  const [sourcesOpen, setSourcesOpen] = useState(false)
+  // 기본은 라이트. 행정 문서에 캡처해 넣는 용도가 많고,
+  // OS가 다크인 실무자 환경에서 예고 없이 어두운 화면이 뜨는 것을 피한다.
+  const [theme, setTheme] = useState<'light' | 'dark'>('light')
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}data/bundle.json`)
@@ -34,8 +40,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (theme === 'auto') document.documentElement.removeAttribute('data-theme')
-    else document.documentElement.setAttribute('data-theme', theme)
+    document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
 
   // 모든 축제의 예측을 한 번에 만들어 둔다 — 목록에 증폭 배수를 띄우고,
@@ -72,6 +77,22 @@ export default function App() {
     if (!forecast || !series) return null
     return buildReport(forecast, series, budgetEok * 100_000_000, staffPer1000)
   }, [forecast, series, budgetEok, staffPer1000])
+
+  // 언어모델이 사전 생성한 브리핑이 있으면 그것을 쓰고, 없으면 규칙 기반으로 만든다.
+  // 어느 쪽인지는 패널에 그대로 표기된다.
+  const brief = useMemo<Brief | null>(() => {
+    if (!forecast || !report || !selected) return null
+    const generated = bundle?.briefs?.[selected.id]
+    if (generated && generated.lines.length === 3) {
+      return {
+        verdict: generated.verdict,
+        level: briefLevel(forecast),
+        lines: generated.lines,
+        generated: true,
+      }
+    }
+    return buildBrief(forecast, report)
+  }, [forecast, report, selected, bundle])
 
   if (error) {
     return (
@@ -117,16 +138,32 @@ export default function App() {
         </div>
       </header>
 
+      <SourcesDialog open={sourcesOpen} onClose={() => setSourcesOpen(false)} />
+
       <div className="layout">
-        <FestivalPicker
-          festivals={bundle.festivals}
-          forecasts={forecasts}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-        />
+        <div className="sidebar">
+          <FestivalPicker
+            festivals={bundle.festivals}
+            forecasts={forecasts}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
+          {forecast && (
+            <SectionNav
+              sections={[
+                { id: 'brief', label: brief?.generated ? '자동 생성 브리핑' : '핵심 브리핑' },
+                { id: 'forecast', label: '일별 방문객 예측' },
+                ...(trend ? [{ id: 'trend', label: '검색 관심도' }] : []),
+                { id: 'congestion', label: '일자별 혼잡도' },
+                { id: 'budget', label: '예산 · 인프라 배분' },
+                { id: 'sources', label: '산출 근거' },
+              ]}
+            />
+          )}
+        </div>
 
         <div className="stack">
-          {!selected || !forecast || !report ? (
+          {!selected || !forecast || !report || !brief ? (
             <div className="card">
               <div className="card__body">
                 <p style={{ color: 'var(--text-muted)' }}>
@@ -151,7 +188,7 @@ export default function App() {
                 </div>
               </section>
 
-              <BriefPanel brief={buildBrief(forecast, report)} />
+              <BriefPanel brief={brief} onOpenSources={() => setSourcesOpen(true)} />
 
               <KpiRow forecast={forecast} />
 
@@ -175,7 +212,7 @@ export default function App() {
                 </div>
               )}
 
-              <section className="card">
+              <section className="card" id="forecast">
                 <div className="card__head">
                   <h2 className="card__title">일별 방문객 예측</h2>
                   <p className="card__sub">
@@ -195,7 +232,7 @@ export default function App() {
               </section>
 
               {trend && (
-                <section className="card">
+                <section className="card" id="trend">
                   <div className="card__head">
                     <h2 className="card__title">검색 관심도 — 선행 지표</h2>
                     <p className="card__sub">
@@ -274,7 +311,7 @@ export default function App() {
                 </div>
               )}
 
-              <section className="card">
+              <section className="card" id="congestion">
                 <div className="card__head">
                   <h2 className="card__title">일자별 혼잡도</h2>
                   <p className="card__sub">
@@ -286,7 +323,7 @@ export default function App() {
                 </div>
               </section>
 
-              <section className="card">
+              <section className="card" id="budget">
                 <div className="card__head">
                   <div className="festival-head">
                     <div>
@@ -330,7 +367,7 @@ export default function App() {
                 </div>
               </section>
 
-              <section className="card">
+              <section className="card" id="sources">
                 <div className="card__head">
                   <h2 className="card__title">산출 근거</h2>
                   <p className="card__sub">
