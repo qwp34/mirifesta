@@ -8,6 +8,7 @@ import { SourcesPanel } from './components/SourcesPanel'
 import { SourcesDialog, SourcesButton, type SourcesRequest } from './components/SourcesDialog'
 import { SectionNav } from './components/SectionNav'
 import { analyzeTrend } from './lib/trends'
+import { manCount } from './lib/format'
 import { TrendPanel } from './components/TrendPanel'
 import { formatKoreanFull } from './lib/date'
 import { FestivalPicker } from './components/FestivalPicker'
@@ -26,6 +27,8 @@ export default function App() {
   // 사용자가 값을 비울 수 없다. 계산에 쓸 때만 숫자로 바꾼다.
   const [budgetInput, setBudgetInput] = useState(String(DEFAULT_BUDGET / 100_000_000))
   const [staffInput, setStaffInput] = useState(String(DEFAULT_STAFF_PER_1000))
+  // 수용 한계(만 명). 비워두면 과거 실적으로 추정한다 — 담당자가 자기 숫자를 아는 경우에만 쓴다.
+  const [capacityInput, setCapacityInput] = useState('')
   const [sources, setSources] = useState<SourcesRequest | null>(null)
 
   // 빈 문자열·NaN 은 0 으로 떨어뜨려 아래 계산이 NaN 으로 번지지 않게 한다
@@ -35,6 +38,8 @@ export default function App() {
   }
   const budgetEok = toNumber(budgetInput)
   const staffPer1000 = toNumber(staffInput)
+  // 0 이나 빈 값은 '입력하지 않음'으로 본다. 0명 수용은 의미가 없다.
+  const capacityOverride = toNumber(capacityInput) > 0 ? toNumber(capacityInput) * 10_000 : undefined
   // 기본은 라이트. 행정 문서에 캡처해 넣는 용도가 많고,
   // OS가 다크인 실무자 환경에서 예고 없이 어두운 화면이 뜨는 것을 피한다.
   // contrast = 선명한 화면 모드 (가이드라인상 본문 명도 대비 15:1 이상)
@@ -62,10 +67,19 @@ export default function App() {
     for (const f of bundle.festivals) {
       const s = bundle.visitors[f.signguCd]
       if (!s || s.daily.length < 100) continue
-      m.set(f.id, buildForecast(f, s, bundle.concentration[f.signguCd]))
+      // 수용 한계는 선택한 축제에만 적용한다. 다른 지자체의 한계까지 바꿀 근거는 없다.
+      m.set(
+        f.id,
+        buildForecast(
+          f,
+          s,
+          bundle.concentration[f.signguCd],
+          f.id === selectedId ? capacityOverride : undefined,
+        ),
+      )
     }
     return m
-  }, [bundle])
+  }, [bundle, selectedId, capacityOverride])
 
   // 기본 선택: 축제 순증이 가장 큰 축제
   useEffect(() => {
@@ -94,7 +108,9 @@ export default function App() {
   const brief = useMemo<Brief | null>(() => {
     if (!forecast || !report || !selected) return null
     const generated = bundle?.briefs?.[selected.id]
-    if (generated && generated.lines.length === 3) {
+    // 담당자가 수용 한계를 바꾸면 혼잡도가 통째로 달라진다.
+    // 사전 생성된 브리핑은 옛 한계로 쓴 문장이라 그대로 두면 화면과 어긋난다.
+    if (generated && generated.lines.length === 3 && forecast.capacitySource === 'estimated') {
       return {
         verdict: generated.verdict,
         level: briefLevel(forecast),
@@ -370,6 +386,35 @@ export default function App() {
                   <p className="card__sub">
                     수용 여력 대비 예상 방문 규모. 쏠림이 발생하는 날을 먼저 찾습니다.
                   </p>
+                  <div className="input-row input-row--inline">
+                    <label className="budget-input">
+                      일 최대 수용
+                      <input
+                        type="number"
+                        min={0}
+                        step={0.1}
+                        value={capacityInput}
+                        placeholder={(forecast.estimatedCapacity / 10_000).toFixed(1)}
+                        onChange={(e) => setCapacityInput(e.target.value)}
+                      />
+                      <span className="budget-input__unit">만 명</span>
+                    </label>
+                    <p className="input-hint">
+                      {forecast.capacitySource === 'manual' ? (
+                        <>
+                          입력하신 <strong>{manCount(forecast.capacity)} 명</strong>을 100%로 두고
+                          계산했습니다. 비우면 과거 실적 추정치(
+                          {manCount(forecast.estimatedCapacity)} 명)로 돌아갑니다.
+                        </>
+                      ) : (
+                        <>
+                          비워두면 과거 2년 실적의 상위 1%(
+                          <strong>{manCount(forecast.estimatedCapacity)} 명</strong>)를 100%로
+                          씁니다. 주차·화장실·셔틀 기준 실제 수용 인원을 아신다면 입력하십시오.
+                        </>
+                      )}
+                    </p>
+                  </div>
                 </div>
                 <div className="card__body">
                   <CongestionCalendar days={forecast.days} />

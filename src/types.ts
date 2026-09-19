@@ -106,4 +106,8 @@ export interface Forecast {
   peak: ForecastDay
   /** 수용 한계 (일일) */
   capacity: number
+  /** 과거 실적으로 추정한 수용 한계 — 담당자가 값을 넣어도 비교용으로 남긴다 */
+  estimatedCapacity: number
+  /** 지금 쓰고 있는 수용 한계의 출처 */
+  capacitySource: 'estimated' | 'manual'
 }

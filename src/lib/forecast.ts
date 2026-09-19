@@ -247,6 +247,14 @@ export function buildForecast(
   festival: Festival,
   series: VisitorSeries,
   concentration: ConcentrationSeries | undefined,
+  /**
+   * 담당자가 직접 아는 일 최대 수용 인원(명).
+   *
+   * 지정하지 않으면 과거 실적에서 추정하지만, 그 값은 "이 지역이 겪어본 최대 부하"일 뿐
+   * 주차면·화장실·셔틀 같은 실제 수용력과는 관계가 없다.
+   * 담당자가 자기 숫자를 넣으면 혼잡도 100% 가 비로소 '우리 한계'를 뜻하게 된다.
+   */
+  capacityOverride?: number,
 ): Forecast {
   // 과거 축제 기간을 계절성 학습에서 빼야 "축제가 없었다면"의 기준선이 나온다
   const excludeDates = new Set(pastFestivalWindows(festival).flat())
@@ -266,10 +274,12 @@ export function buildForecast(
   const recent2y = series.daily
     .filter((r) => r.d > addDays(model.lastObserved, -730))
     .map((r) => r.outside)
-  const capacity = Math.max(
+  const estimatedCapacity = Math.max(
     1,
     quantile(recent2y.length ? recent2y : series.daily.map((r) => r.outside), 0.99),
   )
+  const capacity =
+    capacityOverride != null && capacityOverride > 0 ? capacityOverride : estimatedCapacity
 
   // 공사 집중률 → 방문자 규모로 환산 (형태만 빌려온다)
   const rateByDate = new Map(concentration?.points.map((p) => [p.d, p.rate]) ?? [])
@@ -313,5 +323,7 @@ export function buildForecast(
     upliftBasis,
     peak,
     capacity: Math.round(capacity),
+    estimatedCapacity: Math.round(estimatedCapacity),
+    capacitySource: capacityOverride != null && capacityOverride > 0 ? 'manual' : 'estimated',
   }
 }

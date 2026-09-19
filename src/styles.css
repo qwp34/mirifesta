@@ -1449,6 +1449,29 @@ body {
   flex-wrap: wrap;
 }
 
+/* 카드 머리글 아래에 놓이는 입력 줄 — 제목과 붙지 않게 선 하나로 떼어 놓는다. */
+.input-row--inline {
+  align-items: center;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid var(--grid);
+}
+
+.input-hint {
+  margin: 0;
+  flex: 1 1 320px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.budget-input input::placeholder {
+  color: var(--text-muted);
+  font-weight: 500;
+  opacity: 0.8;
+}
+
 .budget-input {
   display: flex;
   align-items: center;

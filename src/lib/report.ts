@@ -254,7 +254,8 @@ export function buildBrief(forecast: Forecast, report: ActionReport): Brief {
     kind: 'risk',
     text:
       `${formatKoreanFull(peak.d)} 방문객 ${peak.predicted.toLocaleString('ko-KR')}명으로 최대치를 찍습니다. ` +
-      `과거 최대 수용 실적(일 ${forecast.capacity.toLocaleString('ko-KR')}명)의 ${peak.congestion}% 수준이며, ` +
+      `${forecast.capacitySource === 'manual' ? '설정하신 수용 한계' : '과거 최대 수용 실적'}` +
+      `(일 ${forecast.capacity.toLocaleString('ko-KR')}명)의 ${peak.congestion}% 수준이며, ` +
       (overCapacity
         ? critCount > 0
           ? `축제 기간 중 ${critCount}일이 한계를 넘어섭니다.`
