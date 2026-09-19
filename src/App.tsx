@@ -5,7 +5,7 @@ import type { Brief } from './lib/report'
 import { buildReport, buildBrief, briefLevel, DEFAULT_STAFF_PER_1000 } from './lib/report'
 import { BriefPanel } from './components/BriefPanel'
 import { SourcesPanel } from './components/SourcesPanel'
-import { SourcesDialog } from './components/SourcesDialog'
+import { SourcesDialog, SourcesButton, type SourcesRequest } from './components/SourcesDialog'
 import { SectionNav } from './components/SectionNav'
 import { analyzeTrend } from './lib/trends'
 import { TrendPanel } from './components/TrendPanel'
@@ -24,7 +24,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState('')
   const [budgetEok, setBudgetEok] = useState(DEFAULT_BUDGET / 100_000_000)
   const [staffPer1000, setStaffPer1000] = useState(DEFAULT_STAFF_PER_1000)
-  const [sourcesOpen, setSourcesOpen] = useState(false)
+  const [sources, setSources] = useState<SourcesRequest | null>(null)
   // 기본은 라이트. 행정 문서에 캡처해 넣는 용도가 많고,
   // OS가 다크인 실무자 환경에서 예고 없이 어두운 화면이 뜨는 것을 피한다.
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
@@ -138,7 +138,7 @@ export default function App() {
         </div>
       </header>
 
-      <SourcesDialog open={sourcesOpen} onClose={() => setSourcesOpen(false)} />
+      <SourcesDialog request={sources} onClose={() => setSources(null)} />
 
       <div className="layout">
         <div className="sidebar">
@@ -188,7 +188,10 @@ export default function App() {
                 </div>
               </section>
 
-              <BriefPanel brief={brief} onOpenSources={() => setSourcesOpen(true)} />
+              <BriefPanel
+                brief={brief}
+                onOpenSources={() => setSources({ title: '전체', scope: 'brief' })}
+              />
 
               <KpiRow forecast={forecast} />
 
@@ -214,7 +217,12 @@ export default function App() {
 
               <section className="card" id="forecast">
                 <div className="card__head">
-                  <h2 className="card__title">일별 방문객 예측</h2>
+                  <div className="card__head-row">
+                    <h2 className="card__title">일별 방문객 예측</h2>
+                    <SourcesButton
+                      onClick={() => setSources({ title: '일별 방문객 예측', scope: 'forecast' })}
+                    />
+                  </div>
                   <p className="card__sub">
                     공사가 제공하는 집중률 예측은 요일 주기만 반영해 축제 기간에도 거의 평탄합니다.
                     미리페스타는 같은 축제가 예년에 실제로 방문을 얼마나 늘렸는지를 반영해
@@ -234,7 +242,12 @@ export default function App() {
               {trend && (
                 <section className="card" id="trend">
                   <div className="card__head">
-                    <h2 className="card__title">검색 관심도 — 선행 지표</h2>
+                    <div className="card__head-row">
+                      <h2 className="card__title">검색 관심도 — 선행 지표</h2>
+                      <SourcesButton
+                        onClick={() => setSources({ title: '검색 관심도', scope: 'trend' })}
+                      />
+                    </div>
                     <p className="card__sub">
                       방문자 데이터는 시군구 단위라 큰 도시에서는 축제 신호가 묻힙니다. 축제명 검색량은
                       그 축제만의 신호라 희석되지 않아, 방문으로 드러나기 전의 관심을 먼저 보여줍니다.
@@ -313,7 +326,12 @@ export default function App() {
 
               <section className="card" id="congestion">
                 <div className="card__head">
-                  <h2 className="card__title">일자별 혼잡도</h2>
+                  <div className="card__head-row">
+                    <h2 className="card__title">일자별 혼잡도</h2>
+                    <SourcesButton
+                      onClick={() => setSources({ title: '일자별 혼잡도', scope: 'congestion' })}
+                    />
+                  </div>
                   <p className="card__sub">
                     수용 여력 대비 예상 방문 규모. 쏠림이 발생하는 날을 먼저 찾습니다.
                   </p>
@@ -327,10 +345,13 @@ export default function App() {
                 <div className="card__head">
                   <div className="festival-head">
                     <div>
-                      <h2 className="card__title">예산 · 인프라 배분 리포트</h2>
-                      <p className="card__sub">
-                        예측치를 실무 의사결정 단위로 옮깁니다.
-                      </p>
+                      <div className="card__head-row">
+                        <h2 className="card__title">예산 · 인프라 배분 리포트</h2>
+                        <SourcesButton
+                          onClick={() => setSources({ title: '예산 · 인프라 배분', scope: 'budget' })}
+                        />
+                      </div>
+                      <p className="card__sub">예측치를 실무 의사결정 단위로 옮깁니다.</p>
                     </div>
                     <div className="input-row">
                       <label className="budget-input">

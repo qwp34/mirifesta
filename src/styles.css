@@ -27,7 +27,9 @@
 
   --radius: 10px;
   --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 4px 16px rgba(11, 11, 11, 0.04);
-  --font: system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  /* 관공서 보고서에 붙여도 이질감 없는 고딕. 웹폰트가 늦어도 시스템 고딕으로 먼저 읽힌다. */
+  --font: 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo',
+    'Malgun Gothic', sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1000,6 +1002,54 @@ body {
 
 /* ── 모달 ────────────────────────────────── */
 
+.card__head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sources-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 4px 10px 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.sources-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+}
+
+.sources-btn svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.modal__scope {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.modal__scope::before {
+  content: '— ';
+}
+
+
 .modal {
   width: min(880px, calc(100vw - 32px));
   max-height: min(80vh, 760px);
@@ -1074,44 +1124,6 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-
-.brief__sources-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--text-secondary);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 3px 9px 3px 7px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.brief__sources-btn:hover {
-  color: var(--text-primary);
-}
-
-.brief__sources-btn svg {
-  width: 14px;
-  height: 14px;
-  flex: none;
-}
-
-.brief__inline-link {
-  font: inherit;
-  font-size: inherit;
-  color: var(--series-mirifesta);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 /* ── 목차 ────────────────────────────────── */
