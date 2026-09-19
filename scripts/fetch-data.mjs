@@ -46,16 +46,24 @@ if (!KEY || KEY.includes('여기에')) {
   process.exit(1)
 }
 
-const arg = (name, fallback) => {
+/** 값을 문자열 그대로 꺼낸다 (--include=유등 같은 한글 인자용) */
+const argStr = (name, fallback = '') => {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`))
-  return hit ? Number(hit.split('=')[1]) : fallback
+  return hit ? hit.slice(`--${name}=`.length) : fallback
+}
+/** 숫자 인자. 숫자가 아니면 기본값으로 돌린다 */
+const arg = (name, fallback) => {
+  const raw = argStr(name, null)
+  if (raw == null) return fallback
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : fallback
 }
 const YEARS = arg('years', 3)
 const AHEAD = arg('ahead', 60)
 const FESTIVAL_LIMIT = arg('limit', 8)
 // 목록은 공사가 주는 순서대로 앞에서 잘라 쓴다. 그래서 담당자가 꼭 봐야 하는 축제가
 // 뒤로 밀려 빠질 수 있다. --include 로 지정한 이름은 순서와 무관하게 먼저 챙긴다.
-const INCLUDE = String(arg('include', ''))
+const INCLUDE = argStr('include', '')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean)
@@ -179,7 +187,12 @@ async function fetchFestivals() {
       lat: Number(r.mapy) || 0,
       lng: Number(r.mapx) || 0,
       regnCd: String(r.lDongRegnCd),
-      signguCd: `${r.lDongRegnCd}${String(r.lDongSignguCd).padStart(3, '0')}`,
+      // lDongSignguCd 가 이미 전체 코드(5자리)로 내려오는 행이 섞여 있다.
+      // 그대로 이으면 3611036110 같은 10자리 코드가 만들어져 방문자 데이터와 영영 매칭되지 않는다.
+      signguCd: (() => {
+        const sig = String(r.lDongSignguCd ?? '')
+        return sig.length >= 5 ? sig : `${r.lDongRegnCd}${sig.padStart(3, '0')}`
+      })(),
       signguNm: '',
       image: r.firstimage || undefined,
     }))
@@ -189,6 +202,14 @@ async function fetchFestivals() {
       return span >= 1 && span <= 30
     })
   // 지정한 이름을 먼저 세우고, 남는 자리를 원래 순서로 채운다
+  // 코드가 5자리가 아니면 어떤 방문자 데이터와도 맞지 않는다 — 여기서 버린다
+  const sane = festivals.filter((f) => /^\d{5}$/.test(f.signguCd))
+  if (sane.length < festivals.length) {
+    console.log(`  · 시군구 코드가 비정상이라 제외 ${festivals.length - sane.length}건`)
+  }
+  festivals.length = 0
+  festivals.push(...sane)
+
   const pinned = INCLUDE.length
     ? festivals.filter((f) => INCLUDE.some((k) => f.title.includes(k)))
     : []
@@ -229,12 +250,46 @@ async function fetchVisitors(signguCds) {
   console.log('  ※ 이 API는 지역 필터가 없어 날짜별로 전국을 받은 뒤 걸러냅니다.')
 
   const wanted = new Set(signguCds)
+
+  /* ── 사전 점검 ───────────────────────────────────────
+     1,095회를 다 쓰고 나서 "0일"을 마주하면 하루치 한도를 통째로 날린 뒤다.
+     먼저 하루만 받아 보고, 비어 있으면 거기서 멈춘다. */
+  const probeDate = addDays(TODAY, -8)
+  const probe = await call(DATALAB, 'locgoRegnVisitrDDList', {
+    startYmd: probeDate,
+    endYmd: probeDate,
+    numOfRows: 2000,
+    pageNo: 1,
+  })
+  if (probe.length === 0) {
+    console.error(`\n✗ 사전 점검 실패 — ${probeDate} 응답에 데이터가 없습니다.`)
+    console.error('  1,095회를 낭비하지 않도록 여기서 중단합니다.')
+    console.error('  가장 흔한 원인은 일일 트래픽 한도입니다(오늘 이미 수집을 돌렸다면 소진됐을 수 있음).')
+    console.error('  자정(KST) 이후 다시 시도하거나, 공공데이터포털에서 잔여 호출 수를 확인하세요.')
+    process.exit(1)
+  }
+  const probeCodes = new Set(probe.map((r) => String(r.signguCode ?? '')))
+  const matched = [...wanted].filter((cd) => probeCodes.has(cd))
+  console.log(`  사전 점검 ${probeDate} — ${probe.length}행 수신 / 시군구 ${probeCodes.size}곳`)
+  console.log(`  대상 ${wanted.size}곳 중 ${matched.length}곳 일치`)
+  if (matched.length === 0) {
+    console.error('\n✗ 응답에 우리가 찾는 시군구 코드가 하나도 없습니다. 코드 체계가 다릅니다.')
+    console.error(`  응답 코드 예: ${[...probeCodes].slice(0, 5).join(', ')}`)
+    console.error(`  우리 코드 예: ${[...wanted].slice(0, 5).join(', ')}`)
+    process.exit(1)
+  }
+  if (matched.length < wanted.size) {
+    const missing = [...wanted].filter((cd) => !probeCodes.has(cd))
+    console.log(`  ! 응답에 없는 시군구 ${missing.length}곳: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ' …' : ''}`)
+  }
   const store = new Map() // signguCd -> Map(date -> {outside, local, foreign})
   for (const cd of wanted) store.set(cd, new Map())
 
   const dates = Array.from({ length: days }, (_, i) => addDays(TODAY, -(i + 1)))
   let done = 0
   let failed = 0
+  let totalRows = 0
+  let emptyDates = 0
 
   await pooled(dates, 4, async (d) => {
     if (quotaExceeded) { done++; return }
@@ -242,9 +297,12 @@ async function fetchVisitors(signguCds) {
       const rows = await call(DATALAB, 'locgoRegnVisitrDDList', {
         startYmd: d,
         endYmd: d,
-        numOfRows: 1000,
+        // 전국 229개 시군구 × 내국인/외지인/외국인 = 약 690행. 여유를 둔다.
+        numOfRows: 2000,
         pageNo: 1,
       })
+      totalRows += rows.length
+      if (rows.length === 0) emptyDates++
       for (const r of rows) {
         const cd = String(r.signguCode ?? '')
         if (!wanted.has(cd)) continue
@@ -269,6 +327,13 @@ async function fetchVisitors(signguCds) {
   })
 
   if (failed > 0) console.warn(`  ! 실패 ${failed}건 / 전체 ${dates.length}건`)
+  if (emptyDates > 0) {
+    console.warn(`  ! 응답이 빈 날짜 ${emptyDates}건 / 전체 ${dates.length}건`)
+    if (emptyDates > dates.length * 0.5) {
+      console.warn('    절반 이상이 비었습니다 — 수집 도중 일일 한도에 걸렸을 가능성이 높습니다.')
+    }
+  }
+  console.log(`  누적 수신 ${totalRows.toLocaleString('ko-KR')}행`)
   if (quotaExceeded) {
     console.error('\n✗ 일일 트래픽 한도를 초과했습니다. 자정(KST) 이후 다시 시도하세요.')
     console.error('  기존 bundle.json 은 그대로 보존됩니다.')
