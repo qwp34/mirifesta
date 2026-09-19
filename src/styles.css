@@ -87,7 +87,7 @@ body {
   color: var(--text-primary);
   font-family: var(--font);
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -194,7 +194,10 @@ body {
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  /* 카드 안 패딩은 그대로 두고 카드 사이만 벌린다.
+     안쪽까지 늘리면 세로 길이가 급격히 늘어 한 화면에 들어오는 정보가 줄고,
+     보고서용 캡처에서 패널이 잘린다. */
+  gap: 26px;
   min-width: 0;
 }
 
@@ -335,11 +338,11 @@ body {
 
 .brief__lines {
   list-style: none;
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 12px;
 }
 
 .brief__line {
@@ -1170,8 +1173,8 @@ body {
 
 .sources {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 14px 24px;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 20px 28px;
 }
 
 .source__head {
@@ -1217,8 +1220,13 @@ body {
 .source__detail {
   margin: 0;
   font-size: 12.5px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--text-secondary);
+}
+
+/* 개조식 항목은 줄바꿈을 그대로 살려 한 줄에 한 사실만 보이게 한다 */
+.source__detail--lines {
+  white-space: pre-line;
 }
 
 .source__detail a {
