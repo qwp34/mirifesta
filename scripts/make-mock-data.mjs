@@ -7,12 +7,28 @@
  *
  * 실행: node scripts/make-mock-data.mjs
  */
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = resolve(ROOT, 'public/data/bundle.json')
+
+/* ── 안전장치 ──────────────────────────────────────────
+   실제 API로 수집한 데이터를 합성 데이터로 덮어쓰면 다시 받는 데
+   1,000회 넘는 호출이 필요하고, 일일 한도에 걸리면 그날은 복구가 불가능하다.
+   이미 live 데이터가 있으면 멈춘다. */
+if (existsSync(OUT) && !process.argv.includes('--force')) {
+  try {
+    const prev = JSON.parse(readFileSync(OUT, 'utf8'))
+    if (prev.source === 'live') {
+      console.error('✗ 실데이터(source: live)가 이미 있어 덮어쓰지 않았습니다.')
+      console.error(`  축제 ${prev.festivals?.length ?? 0}건 / 시군구 ${Object.keys(prev.visitors ?? {}).length}곳`)
+      console.error('  정말 합성 데이터로 바꾸려면: node scripts/make-mock-data.mjs --force')
+      process.exit(1)
+    }
+  } catch { /* 파손된 파일이면 그냥 덮어쓴다 */ }
+}
 
 const TODAY = '20260919'
 

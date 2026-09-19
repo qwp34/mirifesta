@@ -1,0 +1,129 @@
+import type { Festival, FestivalTrend } from '../types'
+import { addDays, daysBetween, toYmd } from './date'
+
+/* ────────────────────────────────────────────────────────────
+   검색 관심도 분석
+
+   방문자 데이터는 시군구 단위라 큰 도시에서는 축제 신호가 묻힌다.
+   반면 축제명 검색량은 그 축제만의 신호라 희석되지 않는다.
+   다만 네이버가 주는 값은 요청 구간 내 상대 지수(0~100)이므로
+   절대 방문객 수로 환산하지 않는다. 예측치에 곱하지 않고,
+   "관심이 언제부터 오르는가"를 보는 선행 지표로만 쓴다.
+   ──────────────────────────────────────────────────────────── */
+
+export interface TrendPoint {
+  /** 개막일 기준 상대일. -7 이면 개막 7일 전 */
+  dday: number
+  d: string
+  ratio: number
+}
+
+export interface TrendAnalysis {
+  keyword: string
+  thisYear: TrendPoint[]
+  lastYear: TrendPoint[]
+  /** 오늘이 개막 며칠 전인지 */
+  currentDday: number
+  /** 작년 같은 시점 대비 올해 관심도 배수 */
+  vsLastYear: number | null
+  /** 작년에 검색이 본격적으로 오르기 시작한 D-day */
+  liftoffDday: number | null
+  /** 작년 정렬 기준이 된 실제 날짜 (= 작년 검색 피크일) */
+  lastAnchorDate: string
+  /** 작년 개최 시점이 올해 대비 며칠 밀렸는지 (+면 작년이 늦었음) */
+  anchorShift: number
+}
+
+function median(xs: number[]): number {
+  if (xs.length === 0) return 0
+  const s = [...xs].sort((a, b) => a - b)
+  const m = Math.floor(s.length / 2)
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+}
+
+function mean(xs: number[]): number {
+  return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0
+}
+
+export function analyzeTrend(
+  festival: Festival,
+  trend: FestivalTrend | undefined,
+): TrendAnalysis | null {
+  if (!trend || trend.points.length < 30) return null
+
+  const thisStart = festival.start
+  const span = daysBetween(festival.start, festival.end)
+  const today = toYmd(new Date())
+  const currentDday = daysBetween(thisStart, today)
+
+  const byDate = new Map(trend.points.map((p) => [p.d, p.ratio]))
+
+  /* 작년 기준점은 달력 날짜가 아니라 검색 피크로 잡는다.
+     축제 개최일은 해마다 요일·행사 사정에 따라 옮겨 다니므로,
+     작년 같은 날짜에 곡선을 맞추면 정렬이 통째로 어긋난다.
+     축제 검색은 개최 시점에 정점을 찍으므로 피크가 곧 개최 시점의 대리지표다. */
+  const nominal = `${Number(festival.start.slice(0, 4)) - 1}${festival.start.slice(4)}`
+  const searchFrom = addDays(nominal, -45)
+  const searchTo = addDays(nominal, 45)
+  const candidates = trend.points.filter((p) => p.d >= searchFrom && p.d <= searchTo)
+  const lastPeak = candidates.length
+    ? candidates.reduce((a, b) => (b.ratio > a.ratio ? b : a), candidates[0])
+    : null
+  const lastStart = lastPeak && lastPeak.ratio > 5 ? lastPeak.d : nominal
+  const anchorShift = daysBetween(nominal, lastStart)
+
+  /** anchor 기준 [-70, +span+10] 구간을 D-day 로 정렬해 뽑는다 */
+  const slice = (anchor: string, until?: string): TrendPoint[] => {
+    const out: TrendPoint[] = []
+    for (let k = -70; k <= span + 10; k++) {
+      const d = addDays(anchor, k)
+      if (until && d > until) break
+      const ratio = byDate.get(d)
+      if (ratio == null) continue
+      out.push({ dday: k, d, ratio })
+    }
+    return out
+  }
+
+  const lastYear = slice(lastStart)
+  const thisYear = slice(thisStart, today)
+
+  if (lastYear.length < 20) return null
+
+  // 작년 같은 시점 대비 — 최근 7일 평균끼리 비교
+  let vsLastYear: number | null = null
+  if (thisYear.length >= 3) {
+    const window = thisYear.slice(-7)
+    const from = window[0].dday
+    const to = window[window.length - 1].dday
+    const ref = lastYear.filter((p) => p.dday >= from && p.dday <= to)
+    const a = mean(window.map((p) => p.ratio))
+    const b = mean(ref.map((p) => p.ratio))
+    if (b > 0.5) vsLastYear = a / b
+  }
+
+  // 작년 기준선: 개막 70~40일 전의 조용한 구간
+  const baseline = median(
+    lastYear.filter((p) => p.dday >= -70 && p.dday <= -40).map((p) => p.ratio),
+  )
+  let liftoffDday: number | null = null
+  if (baseline > 0.3) {
+    for (const p of lastYear) {
+      if (p.dday > -40 && p.ratio >= baseline * 2) {
+        liftoffDday = p.dday
+        break
+      }
+    }
+  }
+
+  return {
+    keyword: trend.keyword,
+    thisYear,
+    lastYear,
+    currentDday,
+    vsLastYear,
+    liftoffDday,
+    lastAnchorDate: lastStart,
+    anchorShift,
+  }
+}

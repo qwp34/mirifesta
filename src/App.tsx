@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { DataBundle, Forecast } from './types'
 import { buildForecast, isUpliftDetected } from './lib/forecast'
 import { buildReport } from './lib/report'
+import { analyzeTrend } from './lib/trends'
+import { TrendPanel } from './components/TrendPanel'
 import { formatKoreanFull } from './lib/date'
 import { FestivalPicker } from './components/FestivalPicker'
 import { KpiRow } from './components/KpiRow'
@@ -56,6 +58,12 @@ export default function App() {
   const selected = bundle?.festivals.find((f) => f.id === selectedId) ?? null
   const series = selected ? bundle?.visitors[selected.signguCd] : undefined
   const forecast = selectedId ? (forecasts.get(selectedId) ?? null) : null
+
+  const trendRaw = selected ? bundle?.trends?.[selected.id] : undefined
+  const trend = useMemo(
+    () => (selected ? analyzeTrend(selected, trendRaw) : null),
+    [selected, trendRaw],
+  )
 
   const report = useMemo(() => {
     if (!forecast || !series) return null
@@ -179,6 +187,86 @@ export default function App() {
                   </p>
                 </div>
               </section>
+
+              {trend && (
+                <section className="card">
+                  <div className="card__head">
+                    <h2 className="card__title">검색 관심도 — 선행 지표</h2>
+                    <p className="card__sub">
+                      방문자 데이터는 시군구 단위라 큰 도시에서는 축제 신호가 묻힙니다. 축제명 검색량은
+                      그 축제만의 신호라 희석되지 않아, 방문으로 드러나기 전의 관심을 먼저 보여줍니다.
+                    </p>
+                  </div>
+                  <div className="card__body">
+                    <div className="trend-stats">
+                      {trend.liftoffDday != null && (
+                        <div className="trend-stat">
+                          <p className="trend-stat__label">작년 검색 급증 시점</p>
+                          <p className="trend-stat__value">개막 {Math.abs(trend.liftoffDday)}일 전</p>
+                          <p className="trend-stat__note">
+                            홍보 집행은 이보다 앞선 {Math.abs(trend.liftoffDday) + 7}일 전이 적기
+                          </p>
+                        </div>
+                      )}
+                      <div className="trend-stat">
+                        <p className="trend-stat__label">작년 관심도 정점</p>
+                        <p className="trend-stat__value">
+                          {`${Number(trend.lastAnchorDate.slice(4, 6))}월 ${Number(trend.lastAnchorDate.slice(6, 8))}일`}
+                        </p>
+                        <p className="trend-stat__note">
+                          {trend.anchorShift === 0
+                            ? '올해 개막일과 같은 시점'
+                            : trend.anchorShift > 0
+                              ? `올해 개막일보다 ${trend.anchorShift}일 늦음`
+                              : `올해 개막일보다 ${Math.abs(trend.anchorShift)}일 이름`}
+                        </p>
+                      </div>
+                      {trend.vsLastYear != null && (
+                        <div className="trend-stat">
+                          <p className="trend-stat__label">작년 동시점 대비</p>
+                          <p
+                            className="trend-stat__value"
+                            style={{
+                              color:
+                                trend.vsLastYear >= 1.15
+                                  ? 'var(--critical)'
+                                  : trend.vsLastYear <= 0.85
+                                    ? 'var(--text-secondary)'
+                                    : undefined,
+                            }}
+                          >
+                            {trend.vsLastYear >= 1 ? '+' : ''}
+                            {Math.round((trend.vsLastYear - 1) * 100)}%
+                          </p>
+                          <p className="trend-stat__note">
+                            현재 D{trend.currentDday} 기준 최근 7일 관심도
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                    <TrendPanel analysis={trend} />
+                  </div>
+                </section>
+              )}
+
+              {!trend && trendRaw && (
+                <div className="notice">
+                  <svg className="notice__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="9" cy="9" r="6" stroke="currentColor" strokeWidth="1.8" />
+                    <path d="M13.5 13.5L18 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                  <div>
+                    <p className="notice__title">검색 관심도를 분석할 만큼의 데이터가 없습니다</p>
+                    <p className="notice__body">
+                      네이버 데이터랩은 검색량이 일정 수준에 미치지 않는 날짜를 집계에서 제외합니다.{' '}
+                      <strong>{selected.title}</strong>은 수집된 일수가 {trendRaw.points.length}일에
+                      그쳐 작년과의 시점 비교가 성립하지 않습니다. 검색으로도 신호가 잡히지 않는다는
+                      것 자체가 인지도가 낮은 축제라는 뜻이므로, 홍보 단계의 과제로 읽는 것이
+                      적절합니다.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <section className="card">
                 <div className="card__head">

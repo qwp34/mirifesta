@@ -42,6 +42,17 @@ export interface ConcentrationSeries {
   points: { d: string; rate: number }[]
 }
 
+/** 네이버 데이터랩 검색어 트렌드 — 축제명 검색량의 상대 지수 */
+export interface FestivalTrend {
+  festivalId: string
+  keyword: string
+  keywords: string[]
+  from: string
+  to: string
+  /** ratio 는 요청 구간 내 최대값을 100으로 둔 상대 지수 */
+  points: { d: string; ratio: number }[]
+}
+
 export interface DataBundle {
   generatedAt: string
   /** live = 실제 API 수집분, mock = 개발용 합성 데이터 */
@@ -49,6 +60,8 @@ export interface DataBundle {
   festivals: Festival[]
   visitors: Record<string, VisitorSeries>
   concentration: Record<string, ConcentrationSeries>
+  /** 네이버 검색 트렌드 (선택) — fetch-trends.mjs 로 수집 */
+  trends?: Record<string, FestivalTrend>
 }
 
 export type CongestionLevel = 'low' | 'normal' | 'high' | 'critical'
