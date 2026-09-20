@@ -61,6 +61,9 @@ export default function App() {
   const [printOpen, setPrintOpen] = useState(false)
   const [printOff, setPrintOff] = useState<Set<string>>(new Set())
   const [printing, setPrinting] = useState(false)
+  const [printMapView, setPrintMapView] = useState<'all' | 'current'>('all')
+  // 지도가 확대돼 있는지 — FestivalMap 이 알려 준다
+  const [mapZoomed, setMapZoomed] = useState(false)
   const printAttr = (id: string) => (printOff.has(id) ? 'off' : undefined)
   useEffect(() => {
     const clear = () => {
@@ -176,6 +179,8 @@ export default function App() {
           summary={bundle.summary}
           selectedId={selectedId}
           printing={printing}
+          printView={printMapView}
+          onZoomChange={setMapZoomed}
           onSelect={(id) => {
             pickFestival(id)
             document.getElementById('brief')?.scrollIntoView({
@@ -405,7 +410,9 @@ export default function App() {
         open={printOpen}
         sections={sectionList}
         onClose={() => setPrintOpen(false)}
-        onPrint={(excluded) => {
+        mapZoomed={mapZoomed}
+        onPrint={(excluded, mapView) => {
+          setPrintMapView(mapView)
           setPrintOff(new Set(excluded))
           setPrinting(true)
           setPrintOpen(false)

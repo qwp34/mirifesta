@@ -17,19 +17,26 @@ export function PrintDialog({
   sections,
   onClose,
   onPrint,
+  mapZoomed = false,
 }: {
   open: boolean
   sections: PrintSection[]
   onClose: () => void
-  /** 인쇄에서 뺄 섹션 id 목록 */
-  onPrint: (excluded: string[]) => void
+  /** 지도가 지금 확대돼 있는가 — 확대 상태면 '보이는 범위 그대로' 선택지를 준다 */
+  mapZoomed?: boolean
+  /** 인쇄에서 뺄 섹션 id 목록 + 지도 범위 */
+  onPrint: (excluded: string[], mapView: 'all' | 'current') => void
 }) {
+  const [mapView, setMapView] = useState<'all' | 'current'>('all')
   const ref = useRef<HTMLDialogElement>(null)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
 
   // 열릴 때마다 전부 체크된 상태에서 시작 — 이전 선택을 기억하면 "왜 빠졌지?"가 생긴다
   useEffect(() => {
-    if (open) setChecked(Object.fromEntries(sections.map((s) => [s.id, true])))
+    if (open) {
+      setChecked(Object.fromEntries(sections.map((s) => [s.id, true])))
+      setMapView(mapZoomed ? 'current' : 'all')
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -70,7 +77,10 @@ export function PrintDialog({
         className="modal__body print-form"
         onSubmit={(e) => {
           e.preventDefault()
-          onPrint(sections.filter((s) => !checked[s.id]).map((s) => s.id))
+          onPrint(
+            sections.filter((s) => !checked[s.id]).map((s) => s.id),
+            mapView,
+          )
         }}
       >
         <fieldset className="print-form__list">
@@ -89,14 +99,43 @@ export function PrintDialog({
             전체 선택
           </label>
           {sections.map((s) => (
-            <label key={s.id} className="print-form__item">
-              <input
-                type="checkbox"
-                checked={!!checked[s.id]}
-                onChange={(e) => setChecked((prev) => ({ ...prev, [s.id]: e.target.checked }))}
-              />
-              {s.label}
-            </label>
+            <div key={s.id}>
+              <label className="print-form__item">
+                <input
+                  type="checkbox"
+                  checked={!!checked[s.id]}
+                  onChange={(e) => setChecked((prev) => ({ ...prev, [s.id]: e.target.checked }))}
+                />
+                {s.label}
+              </label>
+              {/* 지도는 전국 전체로 찍을지, 지금 확대해 둔 범위만 찍을지 고른다 */}
+              {s.id === 'map' && checked[s.id] && (
+                <div className="print-form__sub" role="radiogroup" aria-label="지도 인쇄 범위">
+                  <label className="print-form__radio">
+                    <input
+                      type="radio"
+                      name="map-view"
+                      checked={mapView === 'all'}
+                      onChange={() => setMapView('all')}
+                    />
+                    전국 전체
+                  </label>
+                  <label className="print-form__radio">
+                    <input
+                      type="radio"
+                      name="map-view"
+                      checked={mapView === 'current'}
+                      onChange={() => setMapView('current')}
+                      disabled={!mapZoomed}
+                    />
+                    지금 확대한 범위 그대로
+                    {!mapZoomed && (
+                      <span className="print-form__hint"> (지도를 먼저 확대하세요)</span>
+                    )}
+                  </label>
+                </div>
+              )}
+            </div>
           ))}
         </fieldset>
         <div className="print-form__actions">

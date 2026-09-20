@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Backtest, BacktestRow } from '../types'
+import { holidayName } from '../lib/holidays'
+import { formatKorean } from '../lib/date'
 
 /**
  * 예측 정확도 검증 패널.
@@ -34,6 +36,9 @@ function BiasNote({ row }: { row: BacktestRow }) {
   }
   // peakErrPct = (예측 − 실제) / 실제. −45% 면 예측이 실제의 55%, 즉 실제는 예측의 1.8배였다는 뜻.
   const actualOverPred = 100 / (100 + row.peakErrPct)
+  // 그해 피크가 공휴일·연휴와 겹쳤다면 편차의 큰 몫은 '축제 + 연휴' 중첩이다.
+  // 올해 기간에 연휴가 없으면 같은 규모가 반복될 가능성은 낮다 — 그 사실을 말해 준다.
+  const peakHoliday = row.actualPeakDate ? holidayName(row.actualPeakDate) : undefined
   return (
     <p className={`accuracy__bias accuracy__bias--${under ? 'under' : 'over'}`}>
       <strong>이 축제는 예측이 {under ? '보수적' : '낙관적'}으로 나오는 편입니다.</strong>{' '}
@@ -43,6 +48,12 @@ function BiasNote({ row }: { row: BacktestRow }) {
         {pct(size, 0)} {under ? '낮았습니다' : '높았습니다'}
       </strong>{' '}
       (실제 = 예측의 {actualOverPred.toFixed(1)}배).{' '}
+      {peakHoliday && row.actualPeakDate && (
+        <>
+          그해 피크일 {formatKorean(row.actualPeakDate)}은 <strong>{peakHoliday}</strong>과 겹친
+          날이라 축제 효과에 연휴 효과가 얹힌 값입니다.{' '}
+        </>
+      )}
       {under
         ? `올해 화면의 피크 혼잡도도 실제보다 낮을 수 있으니, 피크일 인력·주차는 표시값의 ${actualOverPred.toFixed(1)}배까지 열어 두는 것이 안전합니다.`
         : '올해 화면의 피크 혼잡도가 실제보다 높게 나올 수 있으니, 과잉 배치가 되지 않도록 검토하십시오.'}{' '}

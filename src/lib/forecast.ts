@@ -82,8 +82,6 @@ function clamp(x: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, x))
 }
 
-
-
 interface BaselineModel {
   /** 계절성을 제거한 기준 수준 */
   level: number
@@ -192,11 +190,15 @@ function estimateUplift(
   series: VisitorSeries,
   model: BaselineModel,
   shrinkK: number = DEFAULT_SHRINK_K,
-): { factor: number; basis: string } {
+): { factor: number; basis: string; profile: number[] | null } {
   const byDate = new Map(series.daily.map((r) => [r.d, r.outside]))
   const span = daysBetween(festival.start, festival.end)
   const ratios: number[] = []
   const yearsUsed: string[] = []
+  /* 축제 기간 안에서 증폭이 '어느 날에 몰리는가'도 과거 개최분에서 배운다.
+     평균 증폭 1.2배인 축제도 피크일은 2배가 흔하다 — 평균만 쓰면 피크를 절반으로 잡는다.
+     날짜 인덱스 k(개막일=0)별로 (그날/전후 평균 − 1) 을 모아 둔다. */
+  const excessByK: number[][] = Array.from({ length: span + 1 }, () => [])
 
   /** 요일 효과만 제거한 값 */
   const normalized = (d: string): number | null => {
@@ -225,6 +227,22 @@ function estimateUplift(
     if (Number.isFinite(r) && r > 0) {
       ratios.push(clamp(r, UPLIFT_MIN, UPLIFT_MAX))
       yearsUsed.push(String(year))
+      const refMean = mean(rv) || 1
+      festWindow.forEach((d, k) => {
+        const v = normalized(d)
+        if (v != null) excessByK[k].push(v / refMean - 1)
+      })
+    }
+  }
+
+  // 날짜별 초과분 프로필 — 평균 1로 정규화해 총량(factor)은 그대로 두고 분포만 빌린다
+  let profile: number[] | null = null
+  if (ratios.length > 0) {
+    const ex = excessByK.map((xs) => (xs.length ? clamp(mean(xs), 0, 6) : NaN))
+    const known = ex.filter((v) => Number.isFinite(v))
+    const m = known.length ? mean(known) : 0
+    if (known.length >= (span + 1) * 0.6 && m > 0.02) {
+      profile = ex.map((v) => (Number.isFinite(v) ? v / m : 1))
     }
   }
 
@@ -232,6 +250,7 @@ function estimateUplift(
     return {
       factor: DEFAULT_UPLIFT,
       basis: '과거 동기간 방문자 데이터가 부족해 전국 지역축제 평균 증폭률을 적용했습니다.',
+      profile: null,
     }
   }
 
@@ -241,26 +260,39 @@ function estimateUplift(
     return {
       factor,
       basis: `${yearsUsed.join('·')}년 실적에서는 축제 전후 ${REFERENCE_SPAN}일 대비 뚜렷한 방문 증가가 관측되지 않았습니다. 시군구 전체 방문 규모가 커서 축제 효과가 통계적으로 묻히는 경우입니다.`,
+      profile: null,
     }
   }
 
   return {
     factor,
-    basis: `${yearsUsed.join('·')}년 축제 기간을 각각 그 전후 ${REFERENCE_SPAN}일과 대조해 산출했습니다 (표본 ${ratios.length}개). 계절 효과는 분자·분모에서 상쇄됩니다.`,
+    basis: `${yearsUsed.join('·')}년 축제 기간을 각각 그 전후 ${REFERENCE_SPAN}일과 대조해 산출했습니다 (표본 ${ratios.length}개). 계절 효과는 분자·분모에서 상쇄됩니다.${profile ? ' 기간 내 날짜별 분포(어느 날 몰리는가)도 같은 실적에서 가져왔습니다.' : ''}`,
+    profile,
   }
 }
 
-/** ③ 축제 기간 내 분포 가중 — 합이 보존되도록 평균 1로 정규화 */
-function periodWeights(days: string[], start: string, end: string): number[] {
-  const raw = days.map((d) => {
+/** ③ 축제 기간 내 분포 가중 — 합이 보존되도록 평균 1로 정규화.
+ *  과거 개최분에서 배운 프로필이 있으면 그것을 7, 요일 규칙을 3으로 섞는다.
+ *  (표본이 한 해뿐일 때 그 해의 우연한 튐을 그대로 믿지 않기 위한 완충) */
+function periodWeights(
+  days: string[],
+  start: string,
+  end: string,
+  learned: number[] | null = null,
+): number[] {
+  const rule = days.map((d) => {
     let w = 1
     if (isWeekend(d)) w += 0.45
     if (d === start) w += 0.2
     if (d === end) w += 0.1
     return w
   })
-  const m = mean(raw) || 1
-  return raw.map((w) => w / m)
+  const rm = mean(rule) || 1
+  const ruleN = rule.map((w) => w / rm)
+  if (!learned || learned.length !== days.length) return ruleN
+  const mixed = ruleN.map((w, i) => 0.3 * w + 0.7 * learned[i])
+  const mm = mean(mixed) || 1
+  return mixed.map((w) => w / mm)
 }
 
 function levelOf(congestion: number): CongestionLevel {
@@ -304,19 +336,18 @@ export function buildForecast(
     baselineKind === 'ridge' ? buildRidgeBaseline(series, excludeDates, tuning?.lambda) : null
   const expectedOf = (d: string) =>
     ridge && !ridge.degenerate ? ridge.expected(d) : model.expected(d)
-  const { factor: upliftFactor, basis: upliftBasis } = estimateUplift(
-    festival,
-    series,
-    model,
-    tuning?.shrinkK,
-  )
+  const {
+    factor: upliftFactor,
+    basis: upliftBasis,
+    profile: upliftProfile,
+  } = estimateUplift(festival, series, model, tuning?.shrinkK)
 
   // 축제 전후 7일을 포함해 준비·정리 기간까지 보여준다
   const from = addDays(festival.start, -7)
   const to = addDays(festival.end, 7)
   const allDays = rangeYmd(from, to)
   const festivalDays = rangeYmd(festival.start, festival.end)
-  const weights = periodWeights(festivalDays, festival.start, festival.end)
+  const weights = periodWeights(festivalDays, festival.start, festival.end, upliftProfile)
   const weightOf = new Map(festivalDays.map((d, i) => [d, weights[i]]))
 
   // 수용 한계: 과거 2년간 실제로 감당해본 최대 수준(상위 1%)
@@ -362,7 +393,10 @@ export function buildForecast(
   const festivalOnly = days.filter((x) => x.isFestival)
   const totalVisitors = festivalOnly.reduce((a, b) => a + b.predicted, 0)
   const baseTotal = festivalOnly.reduce((a, b) => a + expectedOf(b.d), 0)
-  const peak = festivalOnly.reduce((a, b) => (b.predicted > a.predicted ? b : a), festivalOnly[0] ?? days[0])
+  const peak = festivalOnly.reduce(
+    (a, b) => (b.predicted > a.predicted ? b : a),
+    festivalOnly[0] ?? days[0],
+  )
 
   return {
     festival,

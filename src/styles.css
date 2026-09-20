@@ -326,7 +326,9 @@ body {
 .stack {
   display: flex;
   flex-direction: column;
-  padding: 24px clamp(28px, 2.6vw, 56px) 64px;
+  /* 아래 여백을 화면 높이만큼 두어 목차의 마지막 항목(산출 근거)도 제목이 화면 맨 위에 오게 한다.
+     여백이 없으면 페이지 끝에 걸려 중간쯤에서 멈춘다. */
+  padding: 24px clamp(28px, 2.6vw, 56px) calc(100vh - 200px);
   max-width: 1560px;
   margin-inline: auto;
   width: 100%;
@@ -842,9 +844,9 @@ body {
 /* ── 종합 수요 요약 배너 (국가통계포털 지표 띠 구조) ──
    짙은 단색 위에 흰 글자. --kpis-bg 는 서비스 기본색의 짙은 계열로, 흰 글자 대비 9.6:1. */
 :root {
-  --kpis-bg: #1c3462;
-  --kpis-bg-edge: #2e4f8f;       /* 톤온톤 밝은 끝 — 같은 남색, 흰 글자 대비 8.0:1 */
-  --kpis-bg-deep: #142848;       /* 톤온톤 어두운 끝 — 흰 글자 대비 14.5:1 */
+  --kpis-bg: #22407a;            /* 흰 글자 대비 10.1:1 */
+  --kpis-bg-edge: #3a5fa3;       /* 톤온톤 밝은 끝 — 같은 남색, 흰 글자 대비 6.3:1 */
+  --kpis-bg-deep: #1b355f;       /* 톤온톤 어두운 끝 — 흰 글자 대비 12.2:1 */
   --kpis-line: rgba(255, 255, 255, 0.28);
   --kpis-muted: rgba(255, 255, 255, 0.82);
 }
@@ -1723,6 +1725,8 @@ body {
 [id='trend'],
 [id='congestion'],
 [id='budget'],
+[id='map'],
+[id='accuracy'],
 [id='sources'] {
   scroll-margin-top: 76px;
 }
@@ -3024,4 +3028,43 @@ body {
 }
 .map__label--selected {
   font-size: inherit;
+}
+
+@media print {
+  /* 화면용 스크롤 여백은 종이에 빈 장을 만든다 */
+  .stack {
+    padding-bottom: 0;
+  }
+}
+
+/* 인쇄 항목 아래 딸린 선택지(지도 범위) */
+.print-form__sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding: 4px 4px 10px 36px;
+  border-bottom: 1px solid var(--grid);
+}
+.print-form__radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 14px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.print-form__radio input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--series-mirifesta);
+}
+.print-form__radio:has(input:disabled) {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.print-form__hint {
+  font-size: 12.5px;
+  color: var(--text-muted);
 }

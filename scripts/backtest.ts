@@ -63,6 +63,8 @@ interface Row {
   days: number
   actualPeak: number
   predPeak: number
+  /** 실제 피크가 찍힌 날 — 연휴와 겹쳤는지 화면에서 설명하기 위해 */
+  actualPeakDate: string
   peakErrPct: number
   mapeModel: number
   mapeFlat: number
@@ -150,6 +152,7 @@ for (const f of bundle.festivals) {
     void ridge
 
     const actualPeak = Math.max(...pairs.map((p) => p.actual))
+    const actualPeakDate = window[pairs.findIndex((p) => p.actual === actualPeak)]
     const predPeak = Math.max(...pairs.map((p) => p.pred))
 
     rows.push({
@@ -158,6 +161,7 @@ for (const f of bundle.festivals) {
       year,
       days: window.length,
       actualPeak,
+      actualPeakDate,
       predPeak: Math.round(predPeak),
       peakErrPct: ((predPeak - actualPeak) / actualPeak) * 100,
       mapeModel: mape(pairs),

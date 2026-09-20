@@ -112,6 +112,8 @@ export function FestivalMap({
   summary,
   selectedId,
   printing = false,
+  printView = 'all',
+  onZoomChange,
   onSelect,
 }: {
   festivals: Festival[]
@@ -119,6 +121,10 @@ export function FestivalMap({
   selectedId: string
   /** 인쇄 중 — 확대 없이도 겹치지 않는 범위에서 최대한 많은 축제 이름을 적는다 */
   printing?: boolean
+  /** 인쇄 범위 — 전국 전체(all)로 되돌릴지, 지금 확대한 범위(current)를 그대로 찍을지 */
+  printView?: 'all' | 'current'
+  /** 확대 여부를 바깥에 알린다(인쇄 대화상자의 선택지용) */
+  onZoomChange?: (zoomed: boolean) => void
   onSelect: (id: string) => void
 }) {
   const [outline, setOutline] = useState<KoreaOutline | null>(null)
@@ -297,12 +303,17 @@ export function FestivalMap({
 
   // 인쇄는 전국 전체를 한 장에 — 확대해 둔 상태였어도 전체 보기로 되돌린다
   useEffect(() => {
-    if (printing) setView({ x: 0, y: 0, w: W, h: H })
-  }, [printing])
+    if (printing && printView === 'all') setView({ x: 0, y: 0, w: W, h: H })
+  }, [printing, printView])
+  useEffect(() => {
+    onZoomChange?.(k > 1.01)
+  }, [k, onZoomChange])
 
   const labels = useMemo(() => {
+    const full = printing && printView === 'all'
     const showAll = printing || k >= LABEL_ZOOM
-    const size = printing ? 9 : 13 / k
+    // 인쇄는 글자를 조금 작게(9) — 종이가 화면보다 크고, 이름표가 많이 들어간다
+    const size = printing ? 9 / k : 13 / k
     const charW = size * 0.92 // 한글 글자폭 근사 (viewBox 단위)
     const order = [...dots].sort((a, b) => {
       if (a.f.id === selectedId) return -1
@@ -325,22 +336,19 @@ export function FestivalMap({
       const isSel = d.f.id === selectedId
       if (!isSel && !showAll) continue
       // 화면 밖 점은 건너뛴다 (인쇄는 전체 지도라 전부 안)
-      if (
-        !printing &&
-        (d.x < view.x || d.x > view.x + view.w || d.y < view.y || d.y > view.y + view.h)
-      )
+      if (!full && (d.x < view.x || d.x > view.x + view.w || d.y < view.y || d.y > view.y + view.h))
         continue
       const w = d.f.title.length * charW
       const yTop = d.y - (d.r + 8) / k - size
       const box = { x1: d.x - w / 2, y1: yTop, x2: d.x + w / 2, y2: yTop + size * 1.1 }
       // 지도 밖으로 잘리는 이름표는 적지 않는다
-      if (!isSel && (box.x1 < 0 || box.x2 > W)) continue
+      if (!isSel && (box.x1 < view.x || box.x2 > view.x + view.w)) continue
       if (!isSel && hits(box)) continue
       placed.push(box)
       out.push({ d, size })
     }
     return out
-  }, [dots, k, view, selectedId, printing])
+  }, [dots, k, view, selectedId, printing, printView])
 
   return (
     <div className="map">

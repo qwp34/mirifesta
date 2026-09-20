@@ -152,6 +152,7 @@ export interface BacktestRow {
   year: number
   days: number
   actualPeak: number
+  actualPeakDate?: string
   predPeak: number
   peakErrPct: number
   mapeModel: number
