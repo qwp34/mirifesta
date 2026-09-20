@@ -16,7 +16,8 @@
     "backtest": "tsx scripts/backtest.ts",
     "tune": "tsx scripts/tune.ts",
     "test": "node --import tsx --test tests/*.test.ts",
-    "stress": "node scripts/stress-fixture.mjs && tsx scripts/stress.ts"
+    "stress": "node scripts/stress-fixture.mjs && tsx scripts/stress.ts",
+    "probe:tmap": "node scripts/probe-tmap.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

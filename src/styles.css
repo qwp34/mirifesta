@@ -3113,3 +3113,15 @@ body {
   font-size: 12.5px;
   color: var(--text-muted);
 }
+
+/* 위치 권한 안내 — 권한 창이 떠 있는 동안만 */
+.geo-notice {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}

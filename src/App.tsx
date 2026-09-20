@@ -40,10 +40,14 @@ export default function App() {
   // 접속 위치. 첫 화면에서 한 번 묻고, 허용되면 가장 가까운 축제를 기본 선택한다.
   // 거부·미지원이면 null 로 남고 아래 기본 선택(추가 방문객 순)이 그대로 쓰인다.
   const [origin, setOrigin] = useState<LatLng | null>(null)
+  // 브라우저 권한 창이 떠 있는 동안 '왜 묻는지' 한 줄을 사이드바에 보여 준다 — 응답이 오면 사라진다
+  const [geoAsking, setGeoAsking] = useState(true)
   useEffect(() => {
     let alive = true
     locate().then((r) => {
-      if (alive && r.ok) setOrigin(r.at)
+      if (!alive) return
+      if (r.ok) setOrigin(r.at)
+      setGeoAsking(false)
     })
     return () => {
       alive = false
@@ -423,6 +427,12 @@ export default function App() {
 
       <div className="layout">
         <aside className="sidebar" aria-label="축제 선택 및 목차">
+          {geoAsking && (
+            <p className="geo-notice" role="status">
+              내 주변 축제를 먼저 보여 드리려고 브라우저가 위치를 묻습니다. 거부해도 모든 기능을 쓸
+              수 있습니다.
+            </p>
+          )}
           <FestivalPicker
             festivals={bundle.festivals}
             summary={summary}
