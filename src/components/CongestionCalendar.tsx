@@ -1,6 +1,7 @@
 import type { CongestionLevel, ForecastDay } from '../types'
 import { DOW_LABEL } from '../lib/date'
 import { manCount } from '../lib/format'
+import { holidayName } from '../lib/holidays'
 import { EmptyState } from './Placeholders'
 
 const LEVEL_LABEL: Record<CongestionLevel, string> = {
@@ -38,10 +39,15 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
               key={cell.d}
               className={`calendar__cell calendar__cell--${cell.level} ${
                 cell.isFestival ? 'calendar__cell--festival' : 'calendar__cell--outside'
-              }`}
+              }${holidayName(cell.d) ? ' calendar__cell--holiday' : ''}`}
             >
+              {/* 공휴일은 날짜를 붉게, 이름을 함께 적는다. 방문객이 그날 튀는 이유를
+                  숫자를 보기 전에 알아야 한다 — "10/6 월요일인데 왜 피크지?" 를 없앤다. */}
               <span className="calendar__day">
                 {Number(cell.d.slice(4, 6))}/{Number(cell.d.slice(6, 8))}
+                {holidayName(cell.d) && (
+                  <span className="calendar__holiday">{holidayName(cell.d)}</span>
+                )}
               </span>
               {/* 칩은 색과 글자를 함께 쓴다. 색만으로 뜻을 전하면 색각 이상 사용자가 읽지 못한다. */}
               <span className="calendar__chip">{LEVEL_LABEL[cell.level]}</span>
@@ -63,7 +69,10 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
         </li>
         <li>혼잡도 100% = 과거 2년간 이 지역이 실제로 감당해 본 최대 방문 규모(상위 1%)</li>
         <li>100% 초과 = 전례 없는 규모</li>
-        <li>테두리가 굵은 칸이 축제 기간 · 옅게 표시된 날은 기간 밖</li>
+        <li>
+          위에 파란 띠가 있는 칸이 축제 기간 (차트의 미리페스타 예측선과 같은 색) · 옅게 표시된 날은
+          기간 밖 · 붉은 날짜는 공휴일
+        </li>
       </ul>
     </>
   )

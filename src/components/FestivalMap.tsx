@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CongestionLevel, Festival, FestivalSummary } from '../types'
 import { formatKorean } from '../lib/date'
 import { manCount } from '../lib/format'
@@ -29,6 +29,7 @@ const COS_LAT = Math.cos((36 * Math.PI) / 180)
 const W = 520
 const H = Math.round((W * (LAT_MAX - LAT_MIN)) / ((LNG_MAX - LNG_MIN) * COS_LAT))
 const PAD = 8
+const MAX_ZOOM = 8
 
 function project(lng: number, lat: number): [number, number] {
   const x = PAD + ((lng - LNG_MIN) / (LNG_MAX - LNG_MIN)) * (W - PAD * 2)
@@ -188,70 +189,188 @@ export function FestivalMap({
   const active = dots.find((d) => d.f.id === (hover ?? selectedId)) ?? null
   const selected = dots.find((d) => d.f.id === selectedId) ?? null
 
+  /* ── 확대·이동 ──
+     수도권처럼 점이 몰린 곳은 기본 배율에서 구분이 안 된다. 휠로 확대, 끌어서 이동, 버튼으로도 조작.
+     라이브러리 없이 viewBox 만 바꾼다. 점의 반지름과 글자는 배율로 나눠 화면 크기를 유지하므로,
+     확대하면 점 사이 간격만 벌어져 겹친 점이 풀린다. */
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [view, setView] = useState({ x: 0, y: 0, w: W, h: H })
+  const k = W / view.w // 배율
+  const drag = useRef<{ sx: number; sy: number; vx: number; vy: number; moved: boolean } | null>(
+    null,
+  )
+
+  const clampView = (v: { x: number; y: number; w: number; h: number }) => {
+    const w = Math.min(W, Math.max(W / MAX_ZOOM, v.w))
+    const h = (w * H) / W
+    return {
+      w,
+      h,
+      x: Math.min(W - w, Math.max(0, v.x)),
+      y: Math.min(H - h, Math.max(0, v.y)),
+    }
+  }
+  const zoomAt = (factor: number, px?: number, py?: number) =>
+    setView((v) => {
+      const cx = px ?? v.x + v.w / 2
+      const cy = py ?? v.y + v.h / 2
+      const w = v.w / factor
+      const h = v.h / factor
+      // 커서 아래 지점이 제자리에 남도록 원점을 옮긴다
+      return clampView({ w, h, x: cx - (cx - v.x) / factor, y: cy - (cy - v.y) / factor })
+    })
+  const toSvgPoint = (e: { clientX: number; clientY: number }) => {
+    const svg = svgRef.current
+    if (!svg) return null
+    const r = svg.getBoundingClientRect()
+    return {
+      x: view.x + ((e.clientX - r.left) / r.width) * view.w,
+      y: view.y + ((e.clientY - r.top) / r.height) * view.h,
+    }
+  }
+
+  // React 의 onWheel 은 passive 라 preventDefault 가 안 먹는다 — 직접 건다
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const p = toSvgPoint(e)
+      if (!p) return
+      zoomAt(e.deltaY < 0 ? 1.25 : 1 / 1.25, p.x, p.y)
+    }
+    svg.addEventListener('wheel', onWheel, { passive: false })
+    return () => svg.removeEventListener('wheel', onWheel)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view])
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return
+    drag.current = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = drag.current
+    if (!d) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const dx = ((e.clientX - d.sx) / r.width) * view.w
+    const dy = ((e.clientY - d.sy) / r.height) * view.h
+    if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 3) d.moved = true
+    if (d.moved) setView((v) => clampView({ ...v, x: d.vx - dx, y: d.vy - dy }))
+  }
+  // pointerup 뒤에 click 이 오므로, 끌었는지 여부를 한 박자 남겨 둔다
+  const lastMoved = useRef(false)
+  const onPointerUp = () => {
+    lastMoved.current = drag.current?.moved === true
+    drag.current = null
+  }
+  const suppressClick = () => lastMoved.current
+
   return (
     <div className="map">
       <div className="map__stage">
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          className="map__svg"
-          role="img"
-          aria-label={`전국 축제 ${dots.length}건의 위치와 피크 혼잡도. 위험 ${counts.critical}건, 주의 ${counts.high}건, 보통 ${counts.normal}건, 여유 ${counts.low}건.`}
-        >
-          {outlinePath && <path d={outlinePath} className="map__land" />}
-          {!outline && !outlineFailed && (
-            <text x={W / 2} y={H / 2} textAnchor="middle" className="map__note">
-              지도 외곽선을 불러오는 중…
-            </text>
-          )}
+        <div className="map__frame">
+          <svg
+            ref={svgRef}
+            viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+            className={`map__svg${k > 1 ? ' map__svg--zoomed' : ''}`}
+            role="img"
+            aria-label={`전국 축제 ${dots.length}건의 위치와 피크 혼잡도. 위험 ${counts.critical}건, 주의 ${counts.high}건, 보통 ${counts.normal}건, 여유 ${counts.low}건.`}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+            onDoubleClick={(e) => {
+              const p = toSvgPoint(e)
+              if (p) zoomAt(1.6, p.x, p.y)
+            }}
+          >
+            {outlinePath && (
+              <path d={outlinePath} className="map__land" style={{ strokeWidth: 0.8 / k }} />
+            )}
+            {!outline && !outlineFailed && (
+              <text x={W / 2} y={H / 2} textAnchor="middle" className="map__note">
+                지도 외곽선을 불러오는 중…
+              </text>
+            )}
 
-          {dots.map((d) => {
-            const isSel = d.f.id === selectedId
-            const isHover = d.f.id === hover
-            return (
-              <g key={d.f.id}>
-                {isSel && <circle cx={d.x} cy={d.y} r={d.r + 5} className="map__ring" />}
-                <circle
-                  cx={d.x}
-                  cy={d.y}
-                  r={isHover ? d.r + 1.5 : d.r}
-                  className={`map__dot map__dot--${d.level}`}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={`${d.f.title} · ${d.f.signguNm} · ${
-                    d.s
-                      ? `피크 혼잡도 ${d.s.peakCongestion}% (${LEVEL_LABEL[d.s.peakLevel]})`
-                      : '요약 없음'
-                  }`}
-                  aria-pressed={isSel}
-                  onMouseEnter={() => setHover(d.f.id)}
-                  onMouseLeave={() => setHover((h) => (h === d.f.id ? null : h))}
-                  onFocus={() => setHover(d.f.id)}
-                  onBlur={() => setHover((h) => (h === d.f.id ? null : h))}
-                  onClick={() => onSelect(d.f.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      onSelect(d.f.id)
-                    }
-                  }}
-                />
-              </g>
-            )
-          })}
+            {dots.map((d) => {
+              const isSel = d.f.id === selectedId
+              const isHover = d.f.id === hover
+              return (
+                <g key={d.f.id}>
+                  {isSel && (
+                    <circle
+                      cx={d.x}
+                      cy={d.y}
+                      r={(d.r + 5) / k}
+                      className="map__ring"
+                      style={{ strokeWidth: 2 / k }}
+                    />
+                  )}
+                  <circle
+                    cx={d.x}
+                    cy={d.y}
+                    r={(isHover ? d.r + 1.5 : d.r) / k}
+                    style={{ strokeWidth: 1.2 / k }}
+                    className={`map__dot map__dot--${d.level}`}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`${d.f.title} · ${d.f.signguNm} · ${
+                      d.s
+                        ? `피크 혼잡도 ${d.s.peakCongestion}% (${LEVEL_LABEL[d.s.peakLevel]})`
+                        : '요약 없음'
+                    }`}
+                    aria-pressed={isSel}
+                    onMouseEnter={() => setHover(d.f.id)}
+                    onMouseLeave={() => setHover((h) => (h === d.f.id ? null : h))}
+                    onFocus={() => setHover(d.f.id)}
+                    onBlur={() => setHover((h) => (h === d.f.id ? null : h))}
+                    onClick={() => {
+                      if (!suppressClick()) onSelect(d.f.id)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        onSelect(d.f.id)
+                      }
+                    }}
+                  />
+                </g>
+              )
+            })}
 
-          {/* 선택한 축제의 이름은 항상 지도 위에 남긴다 */}
-          {selected && (
-            <text
-              x={selected.x}
-              y={selected.y - selected.r - 8}
-              textAnchor="middle"
-              className="map__label"
-              style={HALO}
+            {/* 선택한 축제의 이름은 항상 지도 위에 남긴다 */}
+            {selected && (
+              <text
+                x={selected.x}
+                y={selected.y - (selected.r + 8) / k}
+                textAnchor="middle"
+                className="map__label"
+                style={{ ...HALO, fontSize: 13 / k, strokeWidth: 4 / k }}
+              >
+                {selected.f.title}
+              </text>
+            )}
+          </svg>
+          <div className="map__zoom" role="group" aria-label="지도 확대·축소">
+            <button type="button" onClick={() => zoomAt(1.5)} aria-label="확대">
+              +
+            </button>
+            <button type="button" onClick={() => zoomAt(1 / 1.5)} aria-label="축소">
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() => setView({ x: 0, y: 0, w: W, h: H })}
+              aria-label="전체 보기"
+              disabled={k === 1}
             >
-              {selected.f.title}
-            </text>
-          )}
-        </svg>
+              ⟲
+            </button>
+          </div>
+          {k > 1 && <span className="map__zoom-badge">×{k.toFixed(1)}</span>}
+        </div>
 
         {/* 마우스를 올린(또는 선택한) 축제의 요약. 지도 안에 겹쳐 두면 가리므로 옆에 고정한다. */}
         <div className="map__side">
@@ -313,7 +432,8 @@ export function FestivalMap({
             </div>
           ) : (
             <p className="map__hint">
-              점 위에 마우스를 올리면 요약이, 누르면 그 축제의 예측이 열립니다.
+              점 위에 마우스를 올리면 요약이, 누르면 그 축제의 예측이 열립니다. 휠 또는 + 버튼으로
+              확대하고 끌어서 이동할 수 있습니다.
             </p>
           )}
         </div>
@@ -323,10 +443,6 @@ export function FestivalMap({
         <li>
           점 하나 = 축제 하나. <strong>색</strong> = 피크일의 혼잡도(수용 한계 대비) ·{' '}
           <strong>크기</strong> = 축제가 평소보다 더 끌어오는 방문객 규모
-        </li>
-        <li>
-          면을 색으로 칠하는 히트맵을 쓰지 않은 이유 — 보유 데이터는 시군구 단위 일별 합계라 축제장
-          안팎의 공간 분포를 알 수 없습니다. 아는 만큼만 그립니다
         </li>
         <li>
           위치는 한국관광공사 TourAPI가 제공하는 축제 좌표 · 외곽선은 통계청 행정구역경계(2013)
