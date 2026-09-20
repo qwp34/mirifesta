@@ -124,6 +124,10 @@ export function FestivalMap({
   // 휠 안내 — Ctrl 없이 휠을 굴리면 페이지가 그대로 스크롤되고, 지도 위에 안내를 잠깐 띄운다.
   // 휠을 그냥 막아 두면 "줌 버튼은 있는데 휠은 왜 안 되지?" 가 된다. 막은 게 아니라 제어한 것임을 보여 준다.
   const [wheelHint, setWheelHint] = useState(false)
+  // 점 180개를 전부 Tab 순서에 넣으면 지도를 지나가는 데 Tab 180번이 걸린다.
+  // 한 점만 Tab 에 잡히고, 나머지는 화살표로 옮겨 다닌다 (roving tabindex).
+  const [rovingId, setRovingId] = useState<string | null>(null)
+  const dotRefs = useRef<Map<string, SVGCircleElement>>(new Map())
   const hintTimer = useRef<number | null>(null)
 
   useEffect(() => {
@@ -161,6 +165,12 @@ export function FestivalMap({
     })
     return list
   }, [festivals, summary])
+
+  // 화살표 이동 순서 — 그리기 순서(등급별)가 아니라 이름순. 예측 가능해야 길을 잃지 않는다
+  const keyOrder = useMemo(
+    () => [...dots].sort((a, b) => a.f.title.localeCompare(b.f.title, 'ko')).map((d) => d.f.id),
+    [dots],
+  )
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {
@@ -326,7 +336,11 @@ export function FestivalMap({
                     r={(isHover ? d.r + 1.5 : d.r) / k}
                     style={{ strokeWidth: 1.2 / k }}
                     className={`map__dot map__dot--${d.level}`}
-                    tabIndex={0}
+                    ref={(el) => {
+                      if (el) dotRefs.current.set(d.f.id, el)
+                      else dotRefs.current.delete(d.f.id)
+                    }}
+                    tabIndex={(rovingId ?? selectedId) === d.f.id ? 0 : -1}
                     role="button"
                     aria-label={`${d.f.title} · ${d.f.signguNm} · ${
                       d.s
@@ -336,12 +350,34 @@ export function FestivalMap({
                     aria-pressed={isSel}
                     onMouseEnter={() => setHover(d.f.id)}
                     onMouseLeave={() => setHover((h) => (h === d.f.id ? null : h))}
-                    onFocus={() => setHover(d.f.id)}
+                    onFocus={() => {
+                      setHover(d.f.id)
+                      setRovingId(d.f.id)
+                    }}
                     onBlur={() => setHover((h) => (h === d.f.id ? null : h))}
                     onClick={() => {
                       if (!suppressClick()) onSelect(d.f.id)
                     }}
                     onKeyDown={(e) => {
+                      // 좌우·상하 화살표로 이웃 점(이름순)으로 초점 이동. Home/End 는 처음·끝.
+                      const step =
+                        e.key === 'ArrowRight' || e.key === 'ArrowDown'
+                          ? 1
+                          : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+                            ? -1
+                            : 0
+                      if (step !== 0 || e.key === 'Home' || e.key === 'End') {
+                        e.preventDefault()
+                        const idx = keyOrder.indexOf(d.f.id)
+                        const next =
+                          e.key === 'Home'
+                            ? 0
+                            : e.key === 'End'
+                              ? keyOrder.length - 1
+                              : (idx + step + keyOrder.length) % keyOrder.length
+                        dotRefs.current.get(keyOrder[next])?.focus()
+                        return
+                      }
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
                         onSelect(d.f.id)
