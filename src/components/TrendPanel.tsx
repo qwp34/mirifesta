@@ -68,6 +68,10 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
     k != null ? `${Math.round(ratio * k).toLocaleString('ko-KR')}건` : String(ratio)
   const tick = (t: number) => (k != null ? manTick(Math.round(t * k)) : String(t))
 
+  // 범례에 연도를 박는다 — '올해·작년'만으로는 어느 해 실적인지 헷갈린다
+  const thisYearLabel = analysis.thisYear[0]?.d.slice(0, 4) ?? ''
+  const lastYearLabel = analysis.lastAnchorDate.slice(0, 4)
+
   const hoveredThis = hover != null ? analysis.thisYear.find((p) => p.dday === hover) : null
   const hoveredLast = hover != null ? analysis.lastYear.find((p) => p.dday === hover) : null
 
@@ -82,11 +86,11 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
       <ul className="legend">
         <li>
           <span className="legend__swatch" style={{ background: 'var(--series-mirifesta)' }} />
-          올해 (현재까지)
+          올해 {thisYearLabel} (현재까지)
         </li>
         <li style={{ color: 'var(--text-muted)' }}>
           <span className="legend__swatch legend__swatch--dashed" />
-          <span style={{ color: 'var(--text-secondary)' }}>작년 같은 축제</span>
+          <span style={{ color: 'var(--text-secondary)' }}>작년 {lastYearLabel} 같은 축제</span>
         </li>
       </ul>
 
