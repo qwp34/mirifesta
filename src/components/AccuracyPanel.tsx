@@ -95,7 +95,7 @@ export function AccuracyPanel({
           </span>
         </div>
         <div className="accuracy__score">
-          <span className="accuracy__label">작년만큼 어림</span>
+          <span className="accuracy__label">전년 실적 기반 추정</span>
           <strong>{pct(backtest.mapeLastYear)}</strong>
           <span className="accuracy__sub">
             전년 실측 그대로{hasMedian && ` · 중앙값 ${pct(medPrev)}`}
@@ -111,7 +111,7 @@ export function AccuracyPanel({
               <th scope="col">검증 연도</th>
               <th scope="col">미리페스타</th>
               <th scope="col">평소 수요</th>
-              <th scope="col">작년 어림</th>
+              <th scope="col">전년 실적 추정</th>
               <th scope="col">피크 오차</th>
             </tr>
           </thead>

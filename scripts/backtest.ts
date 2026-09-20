@@ -243,8 +243,8 @@ console.log(
 )
 console.log(
   summary.mapeLastYear == null
-    ? '  · 재작년 실측이 없어 "작년만큼" 어림과는 비교하지 못했습니다.'
-    : `  ${beatsPrev ? '✓' : '✗'} 담당자가 흔히 쓰는 "작년만큼" 어림보다 ${beatsPrev ? '정확' : '부정확'}`,
+    ? '  · 재작년 실측이 없어 전년 실적 기반 추정과는 비교하지 못했습니다.'
+    : `  ${beatsPrev ? '✓' : '✗'} 전년 실적 기반 추정(전년 실측 그대로)보다 ${beatsPrev ? '정확' : '부정확'}`,
 )
 if (rows.some((r) => r.sample <= 1)) {
   console.log(

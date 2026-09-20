@@ -37,7 +37,9 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
   }, [analysis])
 
   const path = (pts: { dday: number; ratio: number }[]) =>
-    pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.dday).toFixed(1)},${y(p.ratio).toFixed(1)}`).join(' ')
+    pts
+      .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.dday).toFixed(1)},${y(p.ratio).toFixed(1)}`)
+      .join(' ')
 
   const lastEnd = analysis.lastYear[analysis.lastYear.length - 1]
   const thisEnd = analysis.thisYear[analysis.thisYear.length - 1]
@@ -89,7 +91,14 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
               strokeWidth="1"
               strokeDasharray="3 3"
             />
-            <text x={x(0)} y={M.top - 7} textAnchor="middle" fontSize="12.5" fontWeight="600" fill="var(--text-muted)">
+            <text
+              x={x(0)}
+              y={M.top - 7}
+              textAnchor="middle"
+              fontSize="12.5"
+              fontWeight="600"
+              fill="var(--text-muted)"
+            >
               개막
             </text>
           </>
@@ -97,8 +106,21 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
 
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={M.left} x2={M.left + PLOT_W} y1={y(t)} y2={y(t)} stroke="var(--grid)" strokeWidth="1" />
-            <text x={M.left - 9} y={y(t) + 4} textAnchor="end" fontSize="12.5" fill="var(--text-muted)">
+            <line
+              x1={M.left}
+              x2={M.left + PLOT_W}
+              y1={y(t)}
+              y2={y(t)}
+              stroke="var(--grid)"
+              strokeWidth="1"
+            />
+            <text
+              x={M.left - 9}
+              y={y(t) + 4}
+              textAnchor="end"
+              fontSize="12.5"
+              fill="var(--text-muted)"
+            >
               {t}
             </text>
           </g>
@@ -114,7 +136,14 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
         />
 
         {xTicks.map((k) => (
-          <text key={k} x={x(k)} y={M.top + PLOT_H + 18} textAnchor="middle" fontSize="12.5" fill="var(--text-muted)">
+          <text
+            key={k}
+            x={x(k)}
+            y={M.top + PLOT_H + 18}
+            textAnchor="middle"
+            fontSize="12.5"
+            fill="var(--text-muted)"
+          >
             {ddayLabel(k)}
           </text>
         ))}
@@ -141,7 +170,14 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
         )}
 
         {lastEnd && (
-          <text x={x(lastEnd.dday) + 8} y={y(lastEnd.ratio) + 4} fontSize="13" fontWeight="650" fill="var(--text-muted)" style={HALO}>
+          <text
+            x={x(lastEnd.dday) + 8}
+            y={y(lastEnd.ratio) + 4}
+            fontSize="13"
+            fontWeight="650"
+            fill="var(--text-muted)"
+            style={HALO}
+          >
             작년
           </text>
         )}
@@ -194,7 +230,14 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
         )}
 
         {hover != null && (hoveredThis || hoveredLast) && (
-          <line x1={x(hover)} x2={x(hover)} y1={M.top} y2={M.top + PLOT_H} stroke="var(--axis)" strokeWidth="1" />
+          <line
+            x1={x(hover)}
+            x2={x(hover)}
+            y1={M.top}
+            y2={M.top + PLOT_H}
+            stroke="var(--axis)"
+            strokeWidth="1"
+          />
         )}
 
         <rect
@@ -244,11 +287,12 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
           출처 — 네이버 데이터랩 <strong>{analysis.keyword}</strong> 검색량
         </li>
         <li>
-          조회 구간 최대치를 100으로 둔 <strong>상대 지수</strong> · 방문객 수로 환산하지 않음
+          수치는 네이버 데이터랩이 제공하는 <strong>검색 관심도 지수</strong>(기간 내 최고점 = 100)
+          · 실제 검색 건수는 제공되지 않음
         </li>
         <li>
-          작년 곡선은 달력 날짜가 아니라 <strong>작년 검색 정점</strong>을 개막 시점에 정렬 (개최일이
-          해마다 이동)
+          작년 곡선은 달력 날짜가 아니라 <strong>작년 검색 정점</strong>을 개막 시점에 정렬
+          (개최일이 해마다 이동)
         </li>
         {analysis.thisYear.length > 0 && (
           <li>
