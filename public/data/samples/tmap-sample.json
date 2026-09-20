@@ -1,0 +1,18 @@
+{
+  "fetchedAt": "2026-09-20T11:29:06.229Z",
+  "op": "tmapTotalTarItsBroDDList",
+  "params": {
+    "MobileOS": "ETC",
+    "MobileApp": "mirifesta",
+    "_type": "json",
+    "numOfRows": "20",
+    "pageNo": "1",
+    "areaCd": "48",
+    "signguCd": "48170",
+    "startYmd": "20251001",
+    "endYmd": "20251010"
+  },
+  "totalCount": null,
+  "fields": [],
+  "sample": []
+}
