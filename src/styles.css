@@ -3116,7 +3116,9 @@ body {
 
 /* 위치 권한 안내 — 권한 창이 떠 있는 동안만 */
 .geo-notice {
-  margin: 0 0 12px;
+  /* 브라우저 권한 창이 화면 왼쪽 위 ~540px 를 덮으므로 오른쪽으로 붙인다 */
+  margin: 0 0 16px auto;
+  max-width: 560px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--surface);
