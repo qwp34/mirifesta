@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { TrendAnalysis } from '../lib/trends'
-import { formatKoreanFull } from '../lib/date'
+import { formatKorean, formatKoreanFull } from '../lib/date'
+import { manTick } from '../lib/format'
 
 const W = 900
 const H = 260
@@ -44,11 +45,28 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
   const lastEnd = analysis.lastYear[analysis.lastYear.length - 1]
   const thisEnd = analysis.thisYear[analysis.thisYear.length - 1]
 
-  const ticks = [0, 25, 50, 75, 100]
+  // 건수로 보여 줄 때는 눈금도 1,000·2,000 처럼 떨어지는 수로 다시 잡는다 (지수 25 단위를 곱하면 1,376 같은 눈금이 나온다)
+  const ticks = useMemo(() => {
+    const k = analysis.perIndex
+    if (k == null) return [0, 25, 50, 75, 100]
+    const max = 100 * k
+    const raw = max / 5
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)))
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((v) => v >= raw) ?? mag * 10
+    const out: number[] = []
+    for (let c = 0; c <= max; c += step) out.push(c / k)
+    return out
+  }, [analysis.perIndex])
   const xTicks: number[] = []
   for (let k = Math.ceil(minD / 14) * 14; k <= maxD; k += 14) xTicks.push(k)
   if (!xTicks.includes(0) && minD <= 0 && maxD >= 0) xTicks.push(0)
   xTicks.sort((a, b) => a - b)
+
+  // 검색광고 계수가 있으면 지수를 건수로 보여 준다. 축의 눈금은 지수 그대로 두고 라벨만 환산한다.
+  const k = analysis.perIndex
+  const fmt = (ratio: number) =>
+    k != null ? `${Math.round(ratio * k).toLocaleString('ko-KR')}건` : String(ratio)
+  const tick = (t: number) => (k != null ? manTick(Math.round(t * k)) : String(t))
 
   const hoveredThis = hover != null ? analysis.thisYear.find((p) => p.dday === hover) : null
   const hoveredLast = hover != null ? analysis.lastYear.find((p) => p.dday === hover) : null
@@ -121,7 +139,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
               fontSize="12.5"
               fill="var(--text-muted)"
             >
-              {t}
+              {tick(t)}
             </text>
           </g>
         ))}
@@ -267,7 +285,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
                 <span className="tooltip__dot" style={{ background: 'var(--series-mirifesta)' }} />
                 올해
               </span>
-              <b>{hoveredThis.ratio}</b>
+              <b>{fmt(hoveredThis.ratio)}</b>
             </div>
           )}
           {hoveredLast && (
@@ -276,7 +294,7 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
                 <span className="tooltip__dot" style={{ background: 'var(--text-muted)' }} />
                 작년
               </span>
-              <b>{hoveredLast.ratio}</b>
+              <b>{fmt(hoveredLast.ratio)}</b>
             </div>
           )}
         </div>
@@ -284,12 +302,26 @@ export function TrendPanel({ analysis }: { analysis: TrendAnalysis }) {
 
       <ul className="method method__list">
         <li>
-          출처 — 네이버 데이터랩 <strong>{analysis.keyword}</strong> 검색량
+          출처 — 네이버 데이터랩 <strong>{analysis.keyword}</strong> 검색어 트렌드
+          {analysis.volumeBasis && ' · 네이버 검색광고 키워드도구 월간 검색수'}
         </li>
-        <li>
-          수치는 네이버 데이터랩이 제공하는 <strong>검색 관심도 지수</strong>(기간 내 최고점 = 100)
-          · 실제 검색 건수는 제공되지 않음
-        </li>
+        {analysis.volumeBasis ? (
+          <li>
+            건수는 데이터랩 지수 곡선을 검색광고 키워드도구가 집계한{' '}
+            <strong>
+              최근 30일 실제 검색수 {analysis.volumeBasis.monthlyTotal.toLocaleString('ko-KR')}건
+            </strong>
+            에 맞춰 환산한 값 (지수 1점 ≈ {k!.toFixed(1)}건 · 기준{' '}
+            {formatKorean(analysis.volumeBasis.from)}~{formatKorean(analysis.volumeBasis.to)})
+          </li>
+        ) : (
+          <li>
+            수치는 네이버 데이터랩이 제공하는 <strong>검색 관심도 지수</strong>(기간 내 최고점 =
+            100)
+            {analysis.volumeState === 'thin' &&
+              ' · 이 축제는 월간 검색수가 적어(100건 미만 또는 최근 지수 표본 부족) 건수로 환산하지 않음'}
+          </li>
+        )}
         <li>
           작년 곡선은 달력 날짜가 아니라 <strong>작년 검색 정점</strong>을 개막 시점에 정렬
           (개최일이 해마다 이동)

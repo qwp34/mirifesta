@@ -32,8 +32,39 @@ export interface TrendAnalysis {
   liftoffDday: number | null
   /** 작년 정렬 기준이 된 실제 날짜 (= 작년 검색 피크일) */
   lastAnchorDate: string
+  /**
+   * 지수 1점당 검색 건수 — 네이버 검색광고 키워드도구의 실제 월간 검색수로 맞춘 계수.
+   * 있으면 화면은 '건'으로, 없으면 지수 그대로 보여 준다. 임의 배수가 아니다.
+   */
+  perIndex: number | null
+  /** 계수의 근거 — 검색광고 월간 검색수와 그 기준 30일 */
+  volumeBasis: { monthlyTotal: number; from: string; to: string } | null
+  /** 'none' 검색광고 조회 안 함 · 'thin' 조회했으나 10건 미만이라 환산 불가 · 'ok' 환산 */
+  volumeState: 'none' | 'thin' | 'ok'
   /** 작년 개최 시점이 올해 대비 며칠 밀렸는지 (+면 작년이 늦었음) */
   anchorShift: number
+}
+
+/**
+ * 환산 계수를 쓸 만한가 — 월간 검색수가 100건 미만이면 "< 10" 으로 뭉개진 변형의 영향이
+ * 커지고 계수가 0.0건 같은 값이 되어 의미가 없다. 그런 축제는 지수 그대로 보여 준다.
+ */
+const MIN_MONTHLY_TOTAL = 100
+function usableVolume(
+  trend: FestivalTrend,
+): { perIndex: number; monthlyTotal: number; from: string; to: string } | null {
+  const v = trend.volume
+  if (
+    v == null ||
+    v.perIndex == null ||
+    v.perIndex <= 0 ||
+    v.monthlyTotal == null ||
+    v.monthlyTotal < MIN_MONTHLY_TOTAL ||
+    !v.basis.from ||
+    !v.basis.to
+  )
+    return null
+  return { perIndex: v.perIndex, monthlyTotal: v.monthlyTotal, from: v.basis.from, to: v.basis.to }
 }
 
 function median(xs: number[]): number {
@@ -122,6 +153,7 @@ export function analyzeTrend(
     }
   }
 
+  const vol = usableVolume(trend)
   return {
     keyword: trend.keyword,
     thisYear,
@@ -131,6 +163,9 @@ export function analyzeTrend(
     recentIndex,
     liftoffDday,
     lastAnchorDate: lastStart,
+    perIndex: vol ? vol.perIndex : null,
+    volumeState: !trend.volume ? 'none' : vol ? 'ok' : 'thin',
+    volumeBasis: vol ? { monthlyTotal: vol.monthlyTotal, from: vol.from, to: vol.to } : null,
     anchorShift,
   }
 }

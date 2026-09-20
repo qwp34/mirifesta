@@ -8,14 +8,25 @@ function AdvisoryIcon({ level }: { level: AdvisoryLevel }) {
     return (
       <svg className="advisory__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
         <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M6.5 10.2l2.4 2.4 4.6-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          d="M6.5 10.2l2.4 2.4 4.6-5"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     )
   }
   if (level === 'critical') {
     return (
       <svg className="advisory__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-        <path d="M10 2.6L18.4 17H1.6L10 2.6z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path
+          d="M10 2.6L18.4 17H1.6L10 2.6z"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
         <path d="M10 7.8v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         <circle cx="10" cy="14.4" r="1" fill="currentColor" />
       </svg>
@@ -96,7 +107,10 @@ export function ActionReport({ report }: { report: Report }) {
             </thead>
             <tbody>
               {report.staffDays.map((s) => (
-                <tr key={s.d}>
+                <tr
+                  key={s.d}
+                  className={s.level === 'critical' ? 'table__row--critical' : undefined}
+                >
                   <td>
                     {formatKorean(s.d)} ({DOW_LABEL[dayOfWeek(s.d)]})
                   </td>
@@ -116,8 +130,8 @@ export function ActionReport({ report }: { report: Report }) {
             </li>
             <li>평소 수요는 기존 행정 인력이 이미 감당하므로 제외</li>
             <li>
-              배치 비율은 법정 기준이 아닌 <strong>조정 가능한 제안값</strong> · 근거는 하단
-              산출 근거 참조
+              배치 비율은 법정 기준이 아닌 <strong>조정 가능한 제안값</strong> · 근거는 하단 산출
+              근거 참조
             </li>
           </ul>
         </div>

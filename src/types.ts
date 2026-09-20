@@ -51,6 +51,17 @@ export interface FestivalTrend {
   to: string
   /** ratio 는 요청 구간 내 최대값을 100으로 둔 상대 지수 */
   points: { d: string; ratio: number }[]
+  /**
+   * 네이버 검색광고 키워드도구가 준 실제 월간 검색수(PC+모바일)와,
+   * 같은 30일간 데이터랩 지수 합으로 나눈 환산 계수. perIndex 가 null 이면 환산 불가
+   * (검색수가 "10건 미만"으로 뭉개졌거나 지수 표본이 모자란 경우).
+   */
+  volume?: {
+    monthlyTotal: number | null
+    perIndex: number | null
+    basis: { from: string | null; to: string | null; days: number }
+    fetchedAt: string
+  }
 }
 
 /**

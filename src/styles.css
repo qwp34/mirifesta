@@ -1,7 +1,8 @@
 :root {
   color-scheme: light;
 
-  --page: #f3f4f6;
+  --page: #f4f6fa;
+  --table-head: #e9edf5;
   --surface: #ffffff;
   --surface-sunken: #f9fafb;
   /* 명도 3단. 가장 옅은 --text-muted 도 7.56:1 로 본문 기준(4.5:1)을 크게 넘는다.
@@ -15,7 +16,7 @@
   --border: #d1d5db;
 
   /* 시리즈 — 검증된 카테고리 팔레트 슬롯 1·2 */
-  --series-mirifesta: #2a78d6;
+  --series-mirifesta: #2f56d0;        /* white 6.4 : 1 */
   --series-official: #eb6834;
 
   /* 상태 */
@@ -35,11 +36,11 @@
      흔히 쓰는 #cbd5e1 은 흰 배경 대비 1.48:1 로 기준 미달이라 쓰지 않는다. */
   --input-bg: #ffffff;
   --input-border: #8290a5;        /* 3.24 : 1 */
-  --focus-ring: rgba(42, 120, 214, 0.2);
+  --focus-ring: rgba(47, 86, 208, 0.22);
 
   /* 축제 기간 음영 — 데이터 선을 가리지 않으면서 구간은 분명해야 한다 */
-  --band-fill: #e3edf9;
-  --band-edge: #9dbfe8;
+  --band-fill: #e7ecfb;
+  --band-edge: #a9b8ec;
 
   /* 사이드바는 콘텐츠가 아니라 '탐색하는 면'이다. 본문(--page)보다 한 단계 차갑고
      짙게 두어 흰 카드 → 회색 본문 → 더 짙은 회색 레일 순으로 위계를 만든다. */
@@ -64,8 +65,8 @@
   --radius-sm: 4px;
   --shadow: none;
   /* 관공서 보고서에 붙여도 이질감 없는 고딕. 웹폰트가 늦어도 시스템 고딕으로 먼저 읽힌다. */
-  --font: 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo',
-    'Malgun Gothic', sans-serif;
+  --font: 'Pretendard GOV', 'Pretendard', 'Noto Sans KR', system-ui, -apple-system,
+    'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -105,6 +106,7 @@
 
 :root[data-theme='dark'] {
   --kpis-bg: #17306f;
+  --table-head: #232833;
   color-scheme: dark;
   --page: #0e1116;
   --surface: #181b20;
@@ -764,7 +766,7 @@ body {
 /* ── 종합 수요 요약 배너 (국가통계포털 지표 띠 구조) ──
    짙은 단색 위에 흰 글자. --kpis-bg 는 서비스 기본색의 짙은 계열로, 흰 글자 대비 9.6:1. */
 :root {
-  --kpis-bg: #1e3a8a;
+  --kpis-bg: #1c3462;
   --kpis-line: rgba(255, 255, 255, 0.28);
   --kpis-muted: rgba(255, 255, 255, 0.82);
 }
@@ -908,6 +910,38 @@ body {
     border-left: 0;
     border-top: 1px solid var(--kpis-line);
   }
+}
+
+/* 한계 초과일 — 행 전체를 옅게 물들여 표를 훑을 때 바로 걸리게 한다. 글자(등급)도 함께 있다 */
+.table__row--critical td {
+  background: var(--critical-wash);
+}
+.table__row--critical td:first-child,
+.table__row--critical td strong {
+  color: var(--danger-ink);
+}
+
+.festival-head__badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.badge--critical,
+.badge--serious {
+  color: #ffffff;
+  background: var(--chip-critical);
+  border-color: var(--chip-critical);
+}
+.badge--warning {
+  color: #ffffff;
+  background: var(--chip-serious);
+  border-color: var(--chip-serious);
+}
+.badge--good {
+  color: #ffffff;
+  background: var(--chip-good);
+  border-color: var(--chip-good);
 }
 
 /* ── 차트 ────────────────────────────────── */
@@ -1281,7 +1315,7 @@ body {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--surface-sunken);
+  background: var(--table-head);
   color: var(--text-secondary);
   font-weight: 650;
   font-size: 13.5px;
