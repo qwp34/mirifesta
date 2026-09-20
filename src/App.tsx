@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { prefersReducedMotion } from './lib/motion'
 import type { Backtest, DataBundle, VisitorSeries } from './types'
 import { buildForecast, isUpliftDetected } from './lib/forecast'
 import type { Brief } from './lib/report'
@@ -125,7 +126,12 @@ export default function App() {
           selectedId={selectedId}
           onSelect={(id) => {
             setSelectedId(id)
-            document.getElementById('brief')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            document
+              .getElementById('brief')
+              ?.scrollIntoView({
+                behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                block: 'start',
+              })
           }}
         />
       </div>
@@ -436,9 +442,9 @@ export default function App() {
                 </div>
               </section>
 
-              <BriefPanel brief={brief} />
-
               <KpiRow forecast={forecast} asOf={bundle.generatedAt} />
+
+              <BriefPanel brief={brief} />
 
               {!isUpliftDetected(forecast) && (
                 <div className="notice">
@@ -598,7 +604,7 @@ export default function App() {
                 </div>
               )}
 
-              <section className={`card card--${brief.level}`} id="congestion">
+              <section className="card" id="congestion">
                 <div className="card__head">
                   <div className="card__head-row">
                     <h2 className="card__title">일자별 혼잡도</h2>
@@ -650,7 +656,7 @@ export default function App() {
                 </div>
               </section>
 
-              <section className={`card card--${brief.level}`} id="budget">
+              <section className="card" id="budget">
                 <div className="card__head">
                   <div className="festival-head">
                     <div>
@@ -708,7 +714,7 @@ export default function App() {
               {mapSection}
 
               {backtest && (
-                <section className="card" id="accuracy">
+                <section className="card card--plain" id="accuracy">
                   <div className="card__head">
                     <div className="card__head-row">
                       <h2 className="card__title">예측 정확도 검증</h2>
@@ -724,7 +730,7 @@ export default function App() {
                 </section>
               )}
 
-              <section className="card" id="sources">
+              <section className="card card--plain" id="sources">
                 <div className="card__head">
                   <h2 className="card__title">산출 근거</h2>
                   <p className="card__sub">

@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from '../lib/motion'
+
 interface Section {
   id: string
   label: string
@@ -14,7 +16,7 @@ export function SectionNav({ sections }: { sections: Section[] }) {
     e.preventDefault()
     const el = document.getElementById(id)
     if (!el) return
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
     // 해시는 남기되 점프는 막는다
     history.replaceState(null, '', `#${id}`)
   }
