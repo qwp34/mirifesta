@@ -104,6 +104,7 @@
 }
 
 :root[data-theme='dark'] {
+  --kpis-bg: #17306f;
   color-scheme: dark;
   --page: #0e1116;
   --surface: #181b20;
@@ -641,13 +642,6 @@ body {
   background: var(--good);
 }
 
-.kpi__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .trend-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -767,60 +761,153 @@ body {
 
 /* ── KPI ─────────────────────────────────── */
 
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+/* ── 종합 수요 요약 배너 (국가통계포털 지표 띠 구조) ──
+   짙은 단색 위에 흰 글자. --kpis-bg 는 서비스 기본색의 짙은 계열로, 흰 글자 대비 9.6:1. */
+:root {
+  --kpis-bg: #1e3a8a;
+  --kpis-line: rgba(255, 255, 255, 0.28);
+  --kpis-muted: rgba(255, 255, 255, 0.82);
 }
 
-@media (max-width: 860px) {
-  .kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.kpis {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  background: var(--kpis-bg);
+  color: #ffffff;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.kpis__head {
+  padding: 22px 24px;
+  border-right: 1px solid var(--kpis-line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.kpis__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #ffffff;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--kpis-line);
+}
+.kpis__asof {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--kpis-muted);
+}
+
+.kpis__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .kpi {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px 16px;
-  box-shadow: var(--shadow);
   min-width: 0;
+  padding: 20px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kpi + .kpi {
+  border-left: 1px solid var(--kpis-line);
 }
 
+/* 알약 라벨 — 테두리만 있는 투명 배지 */
 .kpi__label {
+  align-self: flex-start;
+  display: inline-block;
+  padding: 3px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 9999px;
   font-size: 13px;
-  color: var(--text-secondary);
-  margin: 0;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #ffffff;
+  white-space: nowrap;
 }
 
 .kpi__value {
   font-size: 30px;
   font-weight: 700;
   letter-spacing: -0.025em;
-  margin: 3px 0 0;
+  margin: 0;
   line-height: 1.15;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
 }
 
 .kpi__unit {
   font-size: 16px;
   font-weight: 600;
-  color: var(--text-secondary);
-  margin-left: 2px;
+  color: var(--kpis-muted);
+  margin-left: -6px;
 }
 
 .kpi__note {
-  font-size: 13px;
-  color: var(--text-muted);
-  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--kpis-muted);
+  margin: 0;
+  line-height: 1.45;
 }
 
-.kpi--critical .kpi__value {
-  color: var(--critical);
+/* 등급 신호 — 짙은 배경 위에서는 채운 칩으로. 글자가 함께 있으니 색은 보조다 */
+.kpi .signal {
+  align-self: center;
+  font-size: 12.5px;
+  padding: 1px 8px 1px 6px;
+  border-color: rgba(255, 255, 255, 0.7);
+  background: transparent;
+  color: #ffffff;
+}
+.kpi--high .signal .signal__dot { background: var(--warning); }
+.kpi--critical .signal .signal__dot { background: #ff7b7b; }
+.kpi .signal--normal .signal__dot { background: var(--warning); }
+.kpi .signal--low .signal__dot { background: #5fd35f; }
+
+@media (max-width: 1100px) {
+  .kpis {
+    grid-template-columns: 1fr;
+  }
+  .kpis__head {
+    border-right: 0;
+    border-bottom: 1px solid var(--kpis-line);
+    padding: 16px 20px;
+  }
+  .kpis__title {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .kpis__asof {
+    margin-top: 4px;
+  }
+  .kpis__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kpi:nth-child(3) {
+    border-left: 0;
+  }
+  .kpi:nth-child(n + 3) {
+    border-top: 1px solid var(--kpis-line);
+  }
 }
 
-.kpi--serious .kpi__value {
-  color: var(--serious);
+@media (max-width: 560px) {
+  .kpis__grid {
+    grid-template-columns: 1fr;
+  }
+  .kpi + .kpi {
+    border-left: 0;
+    border-top: 1px solid var(--kpis-line);
+  }
 }
 
 /* ── 차트 ────────────────────────────────── */
@@ -2454,6 +2541,29 @@ body {
 }
 
 @media print {
+  .kpis {
+    background: #ffffff;
+    color: #000000;
+    border: 1px solid #000000;
+  }
+  .kpis__title,
+  .kpi__label,
+  .kpi__value,
+  .kpi .signal {
+    color: #000000;
+  }
+  .kpis__asof,
+  .kpi__unit,
+  .kpi__note {
+    color: #333333;
+  }
+  .kpis__head,
+  .kpi + .kpi,
+  .kpis__title,
+  .kpi__label,
+  .kpi .signal {
+    border-color: #000000;
+  }
   .map__card-btn,
   .map__hint,
   .map__zoom {

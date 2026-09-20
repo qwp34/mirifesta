@@ -424,7 +424,7 @@ export default function App() {
 
               <BriefPanel brief={brief} />
 
-              <KpiRow forecast={forecast} />
+              <KpiRow forecast={forecast} asOf={bundle.generatedAt} />
 
               {!isUpliftDetected(forecast) && (
                 <div className="notice">
