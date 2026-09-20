@@ -76,7 +76,8 @@ export function KpiRow({ forecast, asOf }: { forecast: Forecast; asOf?: string }
             <Signal level={peak.level} />
           </p>
           <p className="kpi__note">
-            {forecast.capacitySource === 'manual' ? '입력한' : '과거 실적 추정'} 일 최대 수용{' '}
+            {forecast.capacitySource === 'manual' ? '입력한' : '과거 실적 추정'} 일 최대 수용
+            <br />
             {forecast.capacity.toLocaleString('ko-KR')}명 = 100%
           </p>
         </div>

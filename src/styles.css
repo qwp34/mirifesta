@@ -233,12 +233,12 @@ body {
 }
 /* 상단 바 안 인쇄 버튼 — 바탕이 이미 남색이라 한 단계 밝은 남색으로 */
 .topbar .print-btn {
-  background: var(--kpis-bg-edge);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: var(--kpis-bg-deep);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 .topbar .print-btn:hover {
-  background: #4a6fb3;
-  border-color: rgba(255, 255, 255, 0.4);
+  background: #142848;
+  border-color: rgba(255, 255, 255, 0.34);
 }
 .topbar .print-btn:focus-visible {
   outline-color: #ffffff;
@@ -556,8 +556,11 @@ body {
 .brief {
   /* 테두리 없이 아이스블루 면으로만 구분한다. 등급색은 테두리가 아니라 판정문·등급 라벨이 띤다.
      흰 카드 사이에서 '요약 한 장'으로 읽히게 하려는 것이지 경고색 상자가 아니다. */
-  background: var(--brief-bg);
+  /* 다른 카드와 같은 흰 면. 대신 위쪽에 배너색 띠를 둘러 '요약 한 장'임을 알린다 —
+     상단 바·요약 배너·이 띠가 같은 남색이라 눈이 위에서 아래로 한 줄로 이어진다. */
+  background: var(--surface);
   border: 1px solid transparent;
+  border-top: 4px solid var(--kpis-bg);
   border-radius: var(--radius);
   /* 다른 카드와 같은 세 겹 그림자 — 면색만으로는 배경에 묻힌다 */
   box-shadow:
@@ -566,14 +569,12 @@ body {
     0 12px 24px -6px rgba(17, 24, 39, 0.06);
   padding: 24px 24px 20px;
 }
-:root { --brief-bg: #e9f0fa; }           /* 본문 글자 #111827 대비 16.7:1 */
-:root[data-theme='dark'] { --brief-bg: #1a2233; }
 :root[data-theme='contrast'] .brief,
 :root[data-theme='dark'] .brief {
   border-color: var(--border);
 }
 @media print {
-  .brief { border-color: var(--border); box-shadow: none; }
+  .brief { border-color: var(--border); border-top-color: #000000; box-shadow: none; }
 }
 :root[data-theme='contrast'] .brief,
 :root[data-theme='dark'] .brief { box-shadow: none; }
