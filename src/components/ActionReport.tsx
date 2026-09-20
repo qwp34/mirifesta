@@ -1,6 +1,7 @@
 import type { ActionReport as Report, AdvisoryLevel } from '../lib/report'
 import { won } from '../lib/report'
 import { DOW_LABEL, dayOfWeek, formatKorean } from '../lib/date'
+import { dateTone, holidayName } from '../lib/holidays'
 import { EmptyState } from './Placeholders'
 
 function AdvisoryIcon({ level }: { level: AdvisoryLevel }) {
@@ -111,8 +112,11 @@ export function ActionReport({ report }: { report: Report }) {
                   key={s.d}
                   className={s.level === 'critical' ? 'table__row--critical' : undefined}
                 >
-                  <td>
+                  <td className={dateTone(s.d) ? `date--${dateTone(s.d)}` : undefined}>
                     {formatKorean(s.d)} ({DOW_LABEL[dayOfWeek(s.d)]})
+                    {holidayName(s.d) && (
+                      <span className="date__holiday"> · {holidayName(s.d)}</span>
+                    )}
                   </td>
                   <td>{s.attributable.toLocaleString('ko-KR')}</td>
                   <td>{Math.round(s.share * 100)}%</td>

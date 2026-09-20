@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { prefersReducedMotion } from './lib/motion'
+import { haversineKm, locate, type LatLng } from './lib/geo'
 import type { Backtest, DataBundle, VisitorSeries } from './types'
 import { buildForecast, isUpliftDetected } from './lib/forecast'
 import type { Brief } from './lib/report'
@@ -28,6 +29,24 @@ export default function App() {
   const [bundle, setBundle] = useState<DataBundle | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState('')
+  // 사용자가 직접 고른 뒤에는 위치가 늦게 도착해도 선택을 바꾸지 않는다
+  const userPicked = useRef(false)
+  const pickFestival = (id: string) => {
+    userPicked.current = true
+    setSelectedId(id)
+  }
+  // 접속 위치. 첫 화면에서 한 번 묻고, 허용되면 가장 가까운 축제를 기본 선택한다.
+  // 거부·미지원이면 null 로 남고 아래 기본 선택(추가 방문객 순)이 그대로 쓰인다.
+  const [origin, setOrigin] = useState<LatLng | null>(null)
+  useEffect(() => {
+    let alive = true
+    locate().then((r) => {
+      if (alive && r.ok) setOrigin(r.at)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
   // 입력 필드는 문자열로 들고 있는다. 숫자로 강제하면 지우는 순간 기본값이 되살아나
   // 사용자가 값을 비울 수 없다. 계산에 쓸 때만 숫자로 바꾼다.
   const [budgetInput, setBudgetInput] = useState(String(DEFAULT_BUDGET / 100_000_000))
@@ -94,16 +113,29 @@ export default function App() {
   // 목록 정렬·표시는 수집 시점에 계산해 둔 요약값을 쓴다(scripts/summarize.ts).
   const summary = bundle?.summary ?? {}
 
-  // 기본 선택: 축제 순증이 가장 큰 축제
-  useEffect(() => {
-    if (selectedId || !bundle || bundle.festivals.length === 0) return
+  // 기본 선택: 위치를 알면 가장 가까운 축제, 모르면 축제 순증이 가장 큰 축제.
+  // 위치 허용은 몇 초 늦게 오므로, 먼저 순증 1위를 띄워 두고 위치가 오면 바꿔 준다 —
+  // 단 그 사이 사용자가 직접 고른 경우는 건드리지 않는다.
+  const defaultFestivalId = (): string => {
+    if (!bundle || bundle.festivals.length === 0) return ''
+    if (origin) {
+      const nearest = bundle.festivals
+        .filter((f) => Number.isFinite(f.lat) && Number.isFinite(f.lng))
+        .sort((a, b) => haversineKm(origin, a) - haversineKm(origin, b))[0]
+      if (nearest) return nearest.id
+    }
     const ranked = [...bundle.festivals].sort(
       (a, b) => (summary[b.id]?.upliftVisitors ?? -1) - (summary[a.id]?.upliftVisitors ?? -1),
     )
-    setSelectedId(ranked[0].id)
+    return ranked[0].id
+  }
+  useEffect(() => {
+    if (userPicked.current) return
+    const id = defaultFestivalId()
+    if (id) setSelectedId(id)
     // summary 는 bundle 에서 파생되므로 의존성에 따로 넣지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bundle, selectedId])
+  }, [bundle, origin])
 
   const selected = bundle?.festivals.find((f) => f.id === selectedId) ?? null
 
@@ -126,7 +158,7 @@ export default function App() {
           summary={bundle.summary}
           selectedId={selectedId}
           onSelect={(id) => {
-            setSelectedId(id)
+            pickFestival(id)
             document.getElementById('brief')?.scrollIntoView({
               behavior: prefersReducedMotion() ? 'auto' : 'smooth',
               block: 'start',
@@ -267,7 +299,8 @@ export default function App() {
             href="/"
             onClick={(e) => {
               e.preventDefault()
-              setSelectedId('')
+              userPicked.current = false
+              setSelectedId(defaultFestivalId())
               window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
             }}
             aria-label="미리페스타 처음 화면으로"
@@ -341,7 +374,9 @@ export default function App() {
             festivals={bundle.festivals}
             summary={summary}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={pickFestival}
+            origin={origin}
+            onOriginChange={setOrigin}
           />
           {forecast && (
             <SectionNav
@@ -634,29 +669,40 @@ export default function App() {
                   <div className="input-row input-row--inline">
                     <label className="budget-input">
                       일 최대 수용
+                      {/* 빈 칸에 추정치를 placeholder 로 깔면 '이미 58.5 가 들어 있다'고 읽혀
+                          같은 값을 다시 치고도 왜 안 바뀌는지 모르게 된다. 계산에 쓰는 숫자를
+                          그대로 보여 주고, 화살표·타이핑 모두 그 값에서 출발하게 한다. */}
                       <input
                         type="number"
                         min={0}
                         step={0.1}
-                        value={capacityInput}
-                        placeholder={(forecast.estimatedCapacity / 10_000).toFixed(1)}
+                        value={
+                          capacityInput === ''
+                            ? (forecast.estimatedCapacity / 10_000).toFixed(1)
+                            : capacityInput
+                        }
                         onChange={(e) => setCapacityInput(e.target.value)}
                       />
                       <span className="budget-input__unit">만 명</span>
                     </label>
+                    {forecast.capacitySource === 'manual' && (
+                      <button type="button" className="toggle" onClick={() => setCapacityInput('')}>
+                        추정치로 되돌리기
+                      </button>
+                    )}
                     <p className="input-hint">
                       {forecast.capacitySource === 'manual' ? (
                         <>
                           입력하신 <strong>{manCount(forecast.capacity)} 명</strong>을 100%로 두고
-                          계산했습니다. 비우면 과거 실적 추정치(
-                          {manCount(forecast.estimatedCapacity)} 명)로 돌아갑니다.
+                          계산했습니다. 과거 실적 추정치는 {manCount(forecast.estimatedCapacity)}{' '}
+                          명입니다.
                         </>
                       ) : (
                         <>
-                          비워두면 과거 2년 실적의 상위 1%(
+                          지금은 과거 2년 실적의 상위 1%(
                           <strong>{manCount(forecast.estimatedCapacity)} 명</strong>
-                          )를 100%로 씁니다. 주차·화장실·셔틀 기준 실제 수용 인원을 아신다면
-                          입력하십시오.
+                          )를 100%로 씁니다. 주차·화장실·셔틀 기준 실제 수용 인원을 아신다면 이
+                          숫자를 고치십시오.
                         </>
                       )}
                     </p>

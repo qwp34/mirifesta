@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { Forecast } from '../types'
 import { DOW_LABEL, formatKoreanFull } from '../lib/date'
+import { dateTone } from '../lib/holidays'
 import { manCount, manTick } from '../lib/format'
 import { EmptyState } from './Placeholders'
 
@@ -207,7 +208,14 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
               y={M.top + PLOT_H + 19}
               textAnchor="middle"
               fontSize="12.5"
-              fill="var(--text-muted)"
+              fontWeight={dateTone(days[i].d) ? 700 : undefined}
+              fill={
+                dateTone(days[i].d) === 'sat'
+                  ? 'var(--day-sat)'
+                  : dateTone(days[i].d)
+                    ? 'var(--day-sun)'
+                    : 'var(--text-muted)'
+              }
             >
               {`${Number(days[i].d.slice(4, 6))}/${Number(days[i].d.slice(6, 8))}`}
             </text>

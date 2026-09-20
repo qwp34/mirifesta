@@ -188,3 +188,18 @@ export function dayType(ymd: string): number {
   if (isHoliday(ymd)) return DAY_TYPE_HOLIDAY
   return dayOfWeek(ymd)
 }
+
+/**
+ * 날짜 글자색 규칙 — 달력·표·차트가 같은 규칙을 쓴다.
+ * 공휴일·일요일은 붉게, 토요일은 푸르게. 관공서 달력과 같은 관행이라 설명 없이 읽힌다.
+ * 색만으로 뜻을 전하지 않도록 옆에는 항상 요일 글자나 공휴일 이름이 붙는다.
+ */
+export type DateTone = 'holiday' | 'sun' | 'sat' | null
+
+export function dateTone(ymd: string): DateTone {
+  if (isHoliday(ymd)) return 'holiday'
+  const w = dayOfWeek(ymd)
+  if (w === 0) return 'sun'
+  if (w === 6) return 'sat'
+  return null
+}
