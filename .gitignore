@@ -8,3 +8,5 @@ dist
 # 부하 시험용 합성 데이터 (npm run stress 로 생성, 배포 대상 아님)
 public/data-scale/
 public/data/bundle.backup.json
+
+tsconfig.tsbuildinfo
