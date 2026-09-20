@@ -2,6 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Festival, FestivalSummary } from "../types";
 import { formatKorean } from "../lib/date";
 import { UPLIFT_DETECTION_THRESHOLD } from "../lib/forecast";
+import { formatKm, haversineKm, locate, type GeoFailure, type LatLng } from "../lib/geo";
+
+type SortMode = "uplift" | "distance";
+
+const GEO_FAIL_MESSAGE: Record<GeoFailure, string> = {
+  denied: "위치 권한이 거부되어 추가 방문객 순으로 유지합니다.",
+  unavailable: "현재 위치를 확인할 수 없어 추가 방문객 순으로 유지합니다.",
+  timeout: "위치 확인이 오래 걸려 추가 방문객 순으로 유지합니다.",
+  unsupported: "이 브라우저에서는 위치 정렬을 쓸 수 없습니다.",
+};
 
 interface Props {
   festivals: Festival[];
@@ -31,6 +41,31 @@ export function FestivalPicker({
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
+  // 내 주변 순 정렬. 위치는 버튼을 눌렀을 때만 묻는다 — 마운트 시 권한 창을 띄우면
+  // 실무자가 왜 묻는지 모른 채 거부하고, 그 뒤엔 브라우저가 다시 묻지 않는다.
+  const [sortMode, setSortMode] = useState<SortMode>("uplift");
+  const [origin, setOrigin] = useState<LatLng | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [geoMessage, setGeoMessage] = useState("");
+
+  async function sortByDistance() {
+    if (origin) {
+      setSortMode("distance");
+      return;
+    }
+    setLocating(true);
+    setGeoMessage("");
+    const result = await locate();
+    setLocating(false);
+    if (result.ok) {
+      setOrigin(result.at);
+      setSortMode("distance");
+    } else {
+      // 실패하면 정렬 상태를 건드리지 않는다 — 기본 순서가 그대로 남는다
+      setGeoMessage(GEO_FAIL_MESSAGE[result.why]);
+    }
+  }
+
   // summary 자체가 비어 있으면 '데이터가 없는 것'이 아니라 '아직 계산하지 않은 것'이다.
   // 둘을 같은 문구로 말하면, 요약 단계를 빠뜨린 담당자가 데이터를 의심하게 된다.
   const summaryReady = Object.keys(summary).length > 0;
@@ -45,12 +80,26 @@ export function FestivalPicker({
             f.title.includes(q) || f.signguNm.includes(q) || f.addr.includes(q),
         )
       : festivals;
+    if (sortMode === "distance" && origin) {
+      // 좌표가 없는 축제는 맨 뒤로
+      const dist = (f: Festival) =>
+        Number.isFinite(f.lat) && Number.isFinite(f.lng)
+          ? haversineKm(origin, f)
+          : Number.POSITIVE_INFINITY;
+      return [...base].sort((a, b) => dist(a) - dist(b));
+    }
     return [...base].sort(
       (a, b) =>
         (summary[b.id]?.upliftVisitors ?? -1) -
         (summary[a.id]?.upliftVisitors ?? -1),
     );
-  }, [festivals, query, summary]);
+  }, [festivals, query, summary, sortMode, origin]);
+
+  function distanceOf(f: Festival): string {
+    if (sortMode !== "distance" || !origin) return "";
+    if (!Number.isFinite(f.lat) || !Number.isFinite(f.lng)) return "좌표 없음";
+    return formatKm(haversineKm(origin, f));
+  }
 
   // 펼치면 바로 검색할 수 있게 포커스를 옮긴다
   useEffect(() => {
@@ -149,6 +198,30 @@ export function FestivalPicker({
               onChange={(e) => setQuery(e.target.value)}
             />
 
+            <div className="picker__sort" role="group" aria-label="목록 정렬">
+              <button
+                type="button"
+                className="toggle picker__sort-btn"
+                aria-pressed={sortMode === "uplift"}
+                onClick={() => setSortMode("uplift")}
+              >
+                추가 방문객 순
+              </button>
+              <button
+                type="button"
+                className="toggle picker__sort-btn"
+                aria-pressed={sortMode === "distance"}
+                aria-busy={locating}
+                disabled={locating}
+                onClick={sortByDistance}
+              >
+                {locating ? "위치 확인 중…" : "내 주변 순"}
+              </button>
+            </div>
+            <p className="picker__geo-status" role="status" aria-live="polite">
+              {geoMessage}
+            </p>
+
             {filtered.length === 0 ? (
               <p className="picker__empty">검색 결과가 없습니다.</p>
             ) : (
@@ -175,6 +248,11 @@ export function FestivalPicker({
                         >
                           <span className="picker__name">{f.title}</span>
                           <span className="picker__meta">
+                            {distanceOf(f) !== "" && (
+                              <span className="picker__distance">
+                                {distanceOf(f)}
+                              </span>
+                            )}
                             {f.signguNm} · {formatKorean(f.start)}~
                             {formatKorean(f.end)}
                           </span>
