@@ -118,10 +118,7 @@ export default function App() {
             전국 축제 현황
           </h2>
         </div>
-        <p className="card__sub">
-          같은 시기에 다른 지역은 어디가 붐비는지 한눈에 봅니다. 점의 색은 각 축제 피크일의 혼잡도,
-          크기는 축제가 끌어오는 추가 방문객 규모입니다.
-        </p>
+        <p className="card__sub">색 = 피크일 혼잡도 · 크기 = 추가 방문객 규모</p>
       </div>
       <div className="card__body">
         <FestivalMap
@@ -280,17 +277,15 @@ export default function App() {
           <span className="brand__tag">지자체 축제 수요 예측 · 예산 배분 대시보드</span>
         </div>
         <div className="topbar__meta">
-          <span
-            className={`badge ${bundle.source === 'live' ? 'badge--live' : 'badge--mock'}`}
-            title={
-              bundle.source === 'live'
-                ? '한국관광공사 OpenAPI 실데이터'
-                : '개발용 합성 데이터 — 제출 전 실데이터로 교체 필요'
-            }
-          >
-            {bundle.source === 'live' ? '실데이터' : '합성 데이터'}
-          </span>
-          <span>수집 {new Date(bundle.generatedAt).toLocaleDateString('ko-KR')}</span>
+          {bundle.source !== 'live' && (
+            <span
+              className="badge badge--mock"
+              title="개발용 합성 데이터 — 제출 전 실데이터로 교체 필요"
+            >
+              합성 데이터
+            </span>
+          )}
+          <span>데이터 {new Date(bundle.generatedAt).toLocaleDateString('ko-KR')} 기준</span>
           <button type="button" className="toggle print-btn" onClick={() => window.print()}>
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path
@@ -504,9 +499,7 @@ export default function App() {
                     />
                   </div>
                   <p className="card__sub">
-                    한국관광공사가 제공하는 집중률 예측은 요일 주기만 반영해 축제 기간에도 큰 변동이
-                    없습니다. 미리페스타는 같은 축제가 예년에 실제로 방문을 얼마나 늘렸는지를 반영해
-                    보정합니다.
+                    예년 축제 실적으로 보정한 예측과 관광공사 집중률 기준선의 대조
                   </p>
                 </div>
                 <div className="card__body">
@@ -536,11 +529,7 @@ export default function App() {
                         onClick={() => setSources({ title: '검색 관심도', scope: 'trend' })}
                       />
                     </div>
-                    <p className="card__sub">
-                      방문자 데이터는 시군구 단위라 큰 도시에서는 축제 신호가 묻힙니다. 축제명
-                      검색량은 그 축제만의 신호라 희석되지 않아, 방문으로 드러나기 전의 관심을 먼저
-                      보여줍니다.
-                    </p>
+                    <p className="card__sub">축제명 검색량 — 방문으로 드러나기 전의 관심</p>
                   </div>
                   <div className="card__body">
                     <div className="trend-stats">
@@ -641,10 +630,7 @@ export default function App() {
                       }
                     />
                   </div>
-                  <p className="card__sub">
-                    예상 방문객이 이 지역 수용 한계의 몇 %인지를 날짜별로 봅니다. 쏠림이 발생하는
-                    날을 먼저 찾습니다.
-                  </p>
+                  <p className="card__sub">수용 한계 대비 예상 방문 규모, 날짜별</p>
                   <div className="input-row input-row--inline">
                     <label className="budget-input">
                       일 최대 수용
@@ -699,7 +685,7 @@ export default function App() {
                           }
                         />
                       </div>
-                      <p className="card__sub">예측치를 실무 의사결정 단위로 옮깁니다.</p>
+                      <p className="card__sub">확정 예산의 배분과 일자별 안전요원 배치</p>
                     </div>
                     <div className="input-row">
                       <label className="budget-input">
@@ -751,8 +737,7 @@ export default function App() {
                       </h2>
                     </div>
                     <p className="card__sub">
-                      과거 축제를 가려놓고 예측한 뒤 실측과 대조한 결과입니다. 맞은 정도와 틀린
-                      방향을 함께 적습니다.
+                      과거 축제 179건을 개막 전일 기준으로 예측해 실측과 대조
                     </p>
                   </div>
                   <div className="card__body">
@@ -767,10 +752,7 @@ export default function App() {
                     <SectionIcon name="sources" />
                     산출 근거
                   </h2>
-                  <p className="card__sub">
-                    화면의 모든 수치가 어디서 왔는지 밝힙니다. 법령이 정한 기준과 본 서비스가
-                    제안하는 기준을 구분해 표기했습니다.
-                  </p>
+                  <p className="card__sub">법령 기준과 본 서비스 제안 기준을 구분해 표기</p>
                 </div>
                 <div className="card__body">
                   <SourcesPanel />
