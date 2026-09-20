@@ -1344,10 +1344,10 @@ body {
 }
 
 .table thead th {
-  position: sticky;
-  /* 페이지 스크롤에서는 상단 바(약 68px) 아래에 붙고, 표 자체가 스크롤 상자 안에 있으면 0 에 붙는다 */
-  top: var(--sticky-top, 68px);
-  z-index: 1;
+  /* 페이지에 그냥 놓인 표(10~15행)는 헤더를 고정하지 않는다 — 카드 안에서 sticky 가 걸리면
+     헤더가 표 중간에 멈춰 행 위에 얹히는 겹침이 난다. 스크롤 상자 안의 표(정확도)만 고정한다. */
+  position: static;
+  z-index: 2;
   background: var(--table-head);
   color: var(--text-secondary);
   font-weight: 650;
@@ -2095,11 +2095,17 @@ body {
 
 /* 본문 바로가기 — 포커스가 올 때만 화면 좌상단에 나타난다 */
 .skip-link {
-  position: absolute;
+  position: fixed;
   left: 16px;
-  top: -80px;
+  top: 12px;
   z-index: 100;
-  padding: 12px 16px;
+  /* 초점이 없을 때는 1px 로 잘라 숨긴다 — 어느 컨테이너 안에 있든 화면에 새지 않는다 */
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
   background: var(--series-mirifesta);
   color: #ffffff;
   font-weight: 700;
@@ -2113,7 +2119,11 @@ body {
   outline: none;
 }
 .skip-link:focus {
-  top: 12px;
+  width: auto;
+  height: auto;
+  padding: 12px 16px;
+  overflow: visible;
+  clip: auto;
   outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
@@ -2288,9 +2298,10 @@ body {
 
 /* ── 예측 정확도 검증 ─────────────────────── */
 
-/* 정확도 표는 자체 스크롤 상자 안에 있다 */
-.accuracy__scroll {
-  --sticky-top: 0px;
+/* 정확도 표는 자체 스크롤 상자 안에 있어 헤더를 상자 상단에 고정한다 */
+.accuracy__scroll .table thead th {
+  position: sticky;
+  top: 0;
 }
 
 .accuracy__bias {
