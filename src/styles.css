@@ -2,7 +2,7 @@
   color-scheme: light;
 
   /* 본문 배경은 흰 카드가 또렷이 떠 보일 만큼 짙게 — 카드(#fff) 대비 1.27:1 로 면 구분이 잡힌다 */
-  --page: #e6eaf1;
+  --page: #eef0f4;
   --table-head: #e9edf5;
   --surface: #ffffff;
   --surface-sunken: #f9fafb;
@@ -45,7 +45,7 @@
 
   /* 사이드바는 콘텐츠가 아니라 '탐색하는 면'이다. 본문(--page)보다 한 단계 차갑고
      짙게 두어 흰 카드 → 회색 본문 → 더 짙은 회색 레일 순으로 위계를 만든다. */
-  --sidebar: #dde3ec;
+  --sidebar: #e4e8ef;
   --sidebar-border: #c5cedb;
 
   /* 날짜 글자색 — 공휴일·일요일 붉게, 토요일 푸르게. 둘 다 흰 바탕 본문 기준(4.5:1)을 넘는다 */
@@ -67,8 +67,8 @@
   --chip-critical: #d03b3b;       /* white 4.80 : 1 */
 
   /* 공문서에 붙는 화면이다. 모서리는 얕게, 입체감은 쓰지 않는다. */
-  --radius: 6px;
-  --radius-sm: 4px;
+  --radius: 14px;                 /* 카드 */
+  --radius-sm: 10px;              /* 버튼·배지·칩·입력 */
   --shadow: none;
   /* 관공서 보고서에 붙여도 이질감 없는 고딕. 웹폰트가 늦어도 시스템 고딕으로 먼저 읽힌다. */
   --font: 'Pretendard GOV', 'Pretendard', 'Noto Sans KR', system-ui, -apple-system,
@@ -159,11 +159,6 @@ body {
 
 body {
   background: var(--page);
-  /* 유리 카드가 비칠 아주 옅은 남색 얼룩 둘. 글자 대비엔 영향 없는 명도(±3%)만 움직인다 */
-  background-image:
-    radial-gradient(1200px 600px at 8% -10%, rgba(47, 86, 208, 0.08), transparent 70%),
-    radial-gradient(900px 500px at 100% 40%, rgba(28, 52, 98, 0.07), transparent 70%);
-  background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font);
   font-size: 16px;
@@ -254,46 +249,36 @@ body {
    기본은 중립색이고, 상태가 있는 패널만 그 상태의 색을 쓴다.
    덕분에 화면을 훑기만 해도 "어느 구역이 경고인가"가 먼저 읽힌다. */
 .card {
-  /* 반투명 유리. 글자 뒤 실효 배경은 #f8f9fc 급이라 본문 대비는 흰 카드와 같다.
-     경계는 그림자가 아니라 테두리가 긋고, 그림자는 면이 떠 있음을 알리는 정도만 */
-  background: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.05), 0 8px 24px rgba(17, 24, 39, 0.07);
+  /* 순백 카드가 쿨그레이 바탕(--page) 위에 떠 있다. 경계는 테두리가 아니라
+     '진하고 좁은 + 연하고 넓은' 두 겹의 옅은 그림자가 긋는다. */
+  background: var(--surface);
+  border: 1px solid transparent;
+  box-shadow:
+    0 1px 2px rgba(17, 24, 39, 0.04),
+    0 4px 6px -1px rgba(17, 24, 39, 0.05),
+    0 12px 24px -6px rgba(17, 24, 39, 0.06);
   border-radius: var(--radius);
 }
-.card:hover {
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.05), 0 10px 28px rgba(17, 24, 39, 0.09);
-}
-@supports not (backdrop-filter: blur(1px)) {
-  .card { background: rgba(255, 255, 255, 0.94); }
-}
 /* 인쇄·강제 색상·선명 모드에서는 불투명 흰 카드로 되돌린다 */
+/* 인쇄·강제 색상·어둡게·선명하게에서는 그림자 대신 실선 테두리로 경계를 남긴다 */
 @media print {
-  .card { background: #ffffff; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; border-color: var(--border); }
+  .card { box-shadow: none; border-color: var(--border); }
   body { background-image: none; }
 }
 @media (forced-colors: active) {
-  .card { background: Canvas; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
+  .card { background: Canvas; box-shadow: none; border-color: CanvasText; }
 }
 :root[data-theme='contrast'] .card,
 :root[data-theme='dark'] .card {
-  background: var(--surface);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   box-shadow: none;
   border-color: var(--border);
 }
-:root[data-theme='dark'] body,
-:root[data-theme='contrast'] body {
-  background-image: none;
-}
+
 /* 등급별 왼쪽 띠는 두지 않는다 — 등급은 머리글 배지와 브리핑 배지가 이미 말한다 */
 
 
 .card__head {
-  padding: 16px 20px 0;
+  padding: 20px 24px 0;
 }
 
 .card__title {
@@ -331,7 +316,7 @@ body {
 }
 
 .card__body {
-  padding: 16px 20px 20px;
+  padding: 20px 24px 24px;
 }
 
 /* 대시보드는 한 화면에 넓게 펼쳐 읽는 화면이다.
@@ -867,9 +852,17 @@ body {
 .kpis {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  background: var(--kpis-bg);
+  /* 왼쪽 위(가장 밝게) → 오른쪽 아래(어둡게) 한 방향 톤온톤. 같은 남색 안에서 명도만 움직여
+     가장 밝은 왼쪽 위(제목 칸)에서도 흰 글자 대비 8:1 이상 */
+  background: linear-gradient(
+    135deg,
+    var(--kpis-bg-edge) 0%,
+    var(--kpis-bg) 45%,
+    var(--kpis-bg-deep) 100%
+  );
   color: #ffffff;
-  border-radius: var(--radius);
+  /* 배너는 각지게 — 둥근 카드들 사이에서 '공문서 띠'로 읽히게 한다 */
+  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -914,7 +907,7 @@ body {
 
 /* 알약 라벨 — 테두리만 있는 투명 배지 */
 .kpi__label {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.04em;
   line-height: 1.5;
@@ -923,8 +916,8 @@ body {
 }
 
 .kpi__value {
-  font-size: 26px;
-  font-weight: 600;
+  font-size: 30px;
+  font-weight: 700;
   letter-spacing: -0.02em;
   margin: 0;
   line-height: 1.15;
@@ -938,7 +931,7 @@ body {
 
 /* 첫 지표(예상 추가 방문객)만 크게 — 화면에서 가장 먼저 읽혀야 하는 숫자 하나 */
 .kpi:first-child .kpi__value {
-  font-size: 34px;
+  font-size: 38px;
   font-weight: 800;
   letter-spacing: -0.03em;
   flex-wrap: nowrap; /* '명' 이 다음 줄로 떨어지지 않게 */
@@ -2884,15 +2877,13 @@ body {
    인쇄·고대비·강제색상 모드에서는 경계가 사라지지 않도록 테두리를 되살린다. */
 .card--plain {
   background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   box-shadow: none;
   border: 0;
   border-top: 2px solid var(--border);
   border-radius: 0;
   padding-top: 8px;
 }
-.card--plain:hover { box-shadow: none; }
+
 :root[data-theme='contrast'] .card--plain {
   background: var(--surface);
   border: 2px solid var(--border);
