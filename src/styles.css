@@ -522,24 +522,30 @@ body {
 /* ── 핵심 브리핑 ─────────────────────────── */
 
 .brief {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  /* 테두리 없이 아이스블루 면으로만 구분한다. 등급색은 테두리가 아니라 판정문·등급 라벨이 띤다.
+     흰 카드 사이에서 '요약 한 장'으로 읽히게 하려는 것이지 경고색 상자가 아니다. */
+  background: var(--brief-bg);
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 20px 20px 16px;
+  box-shadow: none;
+  padding: 24px 24px 20px;
+}
+:root { --brief-bg: #e9f0fa; }           /* 본문 글자 #111827 대비 16.7:1 */
+:root[data-theme='dark'] { --brief-bg: #1a2233; }
+:root[data-theme='contrast'] .brief,
+:root[data-theme='dark'] .brief {
+  border-color: var(--border);
+}
+@media print {
+  .brief { border-color: var(--border); }
+}
+@media (forced-colors: active) {
+  .brief { border-color: CanvasText; }
 }
 
+/* 한계를 넘은 경우만 면 색이 붉은 기운을 띤다 — 그 외 등급은 같은 아이스블루 */
 .brief--critical {
-  border-color: var(--critical);
   background: var(--critical-wash);
-}
-.brief--serious {
-  border-color: var(--serious);
-  background: var(--serious-wash);
-}
-.brief--good {
-  border-color: var(--good);
-  background: var(--good-wash);
 }
 
 .brief__eyebrow {
