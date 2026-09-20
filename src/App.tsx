@@ -261,9 +261,19 @@ export default function App() {
       </a>
       <header className="topbar">
         <div className="brand">
-          <span className="brand__mark">
+          {/* 로고는 '처음으로' — 축제 선택을 기본값으로 되돌리고 맨 위로 */}
+          <a
+            className="brand__mark"
+            href="/"
+            onClick={(e) => {
+              e.preventDefault()
+              setSelectedId('')
+              window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+            }}
+            aria-label="미리페스타 처음 화면으로"
+          >
             미리<em>페스타</em>
-          </span>
+          </a>
           <span className="brand__tag">지자체 축제 수요 예측 · 예산 배분 대시보드</span>
         </div>
         <div className="topbar__meta">

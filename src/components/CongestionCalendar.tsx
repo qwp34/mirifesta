@@ -69,8 +69,8 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
           <strong>수용 한계 대비 혼잡도</strong>
         </li>
         <li>
-          혼잡도 100% = 과거 2년간 이 지역이 실제로 감당해 본 최대 방문 규모(상위 1%). 실무자가
-          입력한 수용 인원이 있으면 그 값
+          ※ 혼잡도 100% 기준: 직접 입력한 일 최대 수용 인원 (미입력 시 과거 2년 실적 상위 1% 규모
+          적용)
         </li>
         <li>
           등급 기준 — <strong>여유</strong> 70% 미만 · <strong>보통</strong> 70~89% ·{' '}

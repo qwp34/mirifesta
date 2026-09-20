@@ -103,7 +103,11 @@ export function AccuracyPanel({
         </div>
       </div>
 
-      <div ref={scrollRef} style={{ maxHeight: 320, overflowY: 'auto', marginTop: 18 }}>
+      <div
+        ref={scrollRef}
+        className="accuracy__scroll"
+        style={{ maxHeight: 320, overflowY: 'auto', marginTop: 20 }}
+      >
         <table className="table">
           <thead>
             <tr>

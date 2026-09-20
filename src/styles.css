@@ -194,7 +194,19 @@ body {
 
 .brand__mark em {
   font-style: normal;
-  color: var(--series-mirifesta);
+}
+.brand__mark {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.brand__mark:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.brand__mark:focus-visible {
+  outline: 2px solid var(--series-mirifesta);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
 .brand__tag {
@@ -300,7 +312,16 @@ body {
 
 /* ── 축제 선택 ───────────────────────────── */
 
-.picker__eyebrow { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); }
+.picker__eyebrow {
+  /* 화면에서는 숨긴다 — 박스 첫 줄의 축제명이 곧 라벨이고, 박스 상단이 본문 첫 카드 상단과 같은 선(24px)에 놓여야 한다.
+     스크린리더에는 남긴다. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 
 .picker__current {
   width: 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
@@ -402,6 +423,10 @@ body {
 .sidebar .card__body {
   padding-left: 0;
   padding-right: 0;
+}
+/* 첫 카드(담당 축제)의 위쪽 안여백을 없애 선택 박스 상단이 본문 첫 카드 상단과 같은 선(24px)에 놓이게 한다 */
+.sidebar > .card:first-child > .card__body {
+  padding-top: 0;
 }
 
 .sidebar .section-nav {
@@ -1324,7 +1349,8 @@ body {
 
 .table thead th {
   position: sticky;
-  top: 0;
+  /* 페이지 스크롤에서는 상단 바(약 68px) 아래에 붙고, 표 자체가 스크롤 상자 안에 있으면 0 에 붙는다 */
+  top: var(--sticky-top, 68px);
   z-index: 1;
   background: var(--table-head);
   color: var(--text-secondary);
@@ -2168,6 +2194,15 @@ body {
     display: block;
   }
 
+  /* 종이에는 스크롤이 없다 — 고정 헤더를 풀고 스크롤 상자를 펼친다 */
+  .table thead th {
+    position: static;
+  }
+  .accuracy__scroll {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
   .stack {
     max-width: none;
     padding: 0;
@@ -2247,6 +2282,11 @@ body {
 }
 
 /* ── 예측 정확도 검증 ─────────────────────── */
+
+/* 정확도 표는 자체 스크롤 상자 안에 있다 */
+.accuracy__scroll {
+  --sticky-top: 0px;
+}
 
 .accuracy__bias {
   margin: 0 0 20px;
@@ -2650,6 +2690,17 @@ body {
   .map__zoom {
     display: none;
   }
+}
+
+/* ── 포커스 링 — 모든 조작 요소에 한 가지 규칙. :where 로 특이도를 0 으로 두어
+   개별 컴포넌트가 정한 링이 있으면 그것이 이긴다. 마우스 클릭에는 뜨지 않고 키보드에만 뜬다. */
+:where(button, a[href], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--series-mirifesta);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+:where(button, a[href], input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
+  outline: none;
 }
 
 /* ── 움직임 줄이기 — 사용자가 OS 에서 끄면 전환·부드러운 스크롤을 모두 멈춘다 (KWCAG 2.2 · KRDS 모션 원칙) */

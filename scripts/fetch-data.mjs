@@ -10,6 +10,9 @@
  *   --ahead=60     오늘부터 며칠 뒤까지의 축제를 대상으로 할지 (기본 60)
  *   --limit=8      대상 축제 최대 개수 (기본 8, 0 이면 제한 없음 — 전국 전부)
  *   --include=유등,남강  이름에 이 말이 들어간 축제를 무조건 포함 (쉼표로 여러 개)
+ *   --incremental  기존 visitors/*.json 이 있으면 마지막 저장일 이후(+최근 7일 재수집)만 받아 이어 붙인다.
+ *                  전체 3년치 1,095회 대신 10회 안팎으로 끝나므로 매일 돌릴 수 있다.
+ *                  새로 생긴 시군구는 이 모드에서 채워지지 않는다 — 월 1회 전체 수집으로 보완한다.
  *
  * 저장 형식
  *   data/bundle.json            축제 목록·집중률·트렌드·브리핑 (방문자 원자료 제외)
@@ -20,7 +23,7 @@
  * 이 스크립트는 공모전 제출 시 검증되는 "인증키별 호출건수"를 실제로 쌓는 역할도 한다.
  * 종료 시 API별 호출 횟수를 출력하므로 그대로 기록해 두면 된다.
  */
-import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs'
+import { writeFileSync, mkdirSync, readFileSync, existsSync, readdirSync } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -63,6 +66,7 @@ const AHEAD = arg('ahead', 60)
 const FESTIVAL_LIMIT = arg('limit', 8)
 // 목록은 공사가 주는 순서대로 앞에서 잘라 쓴다. 그래서 담당자가 꼭 봐야 하는 축제가
 // 뒤로 밀려 빠질 수 있다. --include 로 지정한 이름은 순서와 무관하게 먼저 챙긴다.
+const INCREMENTAL = process.argv.includes('--incremental')
 const INCLUDE = argStr('include', '')
   .split(',')
   .map((s) => s.trim())
@@ -245,9 +249,36 @@ async function fetchFestivals() {
 
 /* ── 2. 기초지자체 일별 방문자 수 ───────────────────────── */
 
-async function fetchVisitors(signguCds) {
-  const days = YEARS * 365
-  console.log(`\n[2/3] 기초지자체 일별 방문자 수집 (${days}일치, 약 ${days}회 호출)`)
+/** 기존 시군구 파일을 읽는다 — 증분 수집의 출발점 */
+function loadExistingVisitors() {
+  const dir = join(dirname(OUT), 'visitors')
+  const out = {}
+  if (!existsSync(dir)) return out
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith('.json')) continue
+    try {
+      const v = JSON.parse(readFileSync(join(dir, f), 'utf8'))
+      if (v?.signguCd && Array.isArray(v.daily)) out[v.signguCd] = v
+    } catch {
+      /* 깨진 파일은 무시 — 전체 수집이 다시 채운다 */
+    }
+  }
+  return out
+}
+
+async function fetchVisitors(signguCds, existing = {}) {
+  const fullDays = YEARS * 365
+  // 증분: 저장된 마지막 날짜에서 7일 앞으로 되돌아가 다시 받는다 (공표 후 며칠간 수치가 소폭 갱신된다)
+  const lastStored = INCREMENTAL
+    ? Object.values(existing)
+        .map((v) => v.daily[v.daily.length - 1]?.d)
+        .filter(Boolean)
+        .sort()
+        .pop()
+    : null
+  const days = fullDays
+  if (lastStored) console.log(`\n[2/3] 기초지자체 일별 방문자 증분 수집 — 저장된 마지막 날짜 ${lastStored}`)
+  else console.log(`\n[2/3] 기초지자체 일별 방문자 수집 (${days}일치, 약 ${days}회 호출)`)
   console.log('  ※ 이 API는 지역 필터가 없어 날짜별로 전국을 받은 뒤 걸러냅니다.')
 
   const wanted = new Set(signguCds)
@@ -303,7 +334,13 @@ async function fetchVisitors(signguCds) {
   for (const cd of wanted) store.set(cd, new Map())
 
   // 공표되지 않은 최근 날짜를 묻는 것은 호출 낭비다. 공표 최신일에서 시작한다.
-  const dates = Array.from({ length: days }, (_, i) => addDays(frontier, -i))
+  let dates = Array.from({ length: days }, (_, i) => addDays(frontier, -i))
+  if (lastStored) {
+    const from = addDays(lastStored, -6)
+    dates = dates.filter((d) => d >= from)
+    console.log(`  증분 구간 ${from} ~ ${frontier} · ${dates.length}회 호출 (전체 수집 대비 ${fullDays}회 절약)`)
+    if (dates.length === 0) console.log('  새로 공표된 날짜가 없습니다 — 방문자 API 를 호출하지 않습니다.')
+  }
   let done = 0
   let failed = 0
   let totalRows = 0
@@ -358,18 +395,24 @@ async function fetchVisitors(signguCds) {
   }
 
   const visitors = {}
+  const keepFrom = addDays(frontier, -(fullDays - 1))
   for (const [cd, bucket] of store) {
-    const daily = [...bucket.entries()]
-      .map(([d, v]) => ({
+    const fresh = new Map(
+      [...bucket.entries()].map(([d, v]) => [
         d,
-        outside: Math.round(v.outside),
-        local: Math.round(v.local),
-        foreign: Math.round(v.foreign),
-      }))
+        { d, outside: Math.round(v.outside), local: Math.round(v.local), foreign: Math.round(v.foreign) },
+      ]),
+    )
+    // 증분이면 기존 일자에 새 일자를 덮어 잇고, 3년 창 밖으로 밀려난 앞부분은 버린다
+    const merged = new Map()
+    if (lastStored) for (const r of existing[cd]?.daily ?? []) merged.set(r.d, r)
+    for (const [d, r] of fresh) merged.set(d, r)
+    const daily = [...merged.values()]
+      .filter((r) => r.d >= keepFrom)
       .sort((a, b) => a.d.localeCompare(b.d))
-    const signguNm = [...bucket.values()][0]?.signguNm ?? cd
+    const signguNm = [...bucket.values()][0]?.signguNm ?? existing[cd]?.signguNm ?? cd
     visitors[cd] = { signguCd: cd, signguNm, daily }
-    console.log(`  ✓ ${signguNm}(${cd}) ${daily.length}일`)
+    console.log(`  ✓ ${signguNm}(${cd}) ${daily.length}일${lastStored ? ` (+${fresh.size}일 갱신)` : ''}`)
   }
   return visitors
 }
@@ -463,7 +506,10 @@ if (ONLY_CNCTR) {
     console.error('✗ 대상 축제를 찾지 못했습니다. --ahead 값을 늘려보세요.')
     process.exit(1)
   }
-  visitors = await fetchVisitors([...new Set(festivals.map((f) => f.signguCd))])
+  const existing = INCREMENTAL ? loadExistingVisitors() : {}
+  if (INCREMENTAL && Object.keys(existing).length === 0)
+    console.log('  ! --incremental 이지만 기존 방문자 파일이 없어 전체 수집으로 진행합니다.')
+  visitors = await fetchVisitors([...new Set(festivals.map((f) => f.signguCd))], existing)
 }
 
 const concentration = await fetchConcentration(Object.keys(visitors))
