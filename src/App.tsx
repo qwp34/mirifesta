@@ -427,12 +427,6 @@ export default function App() {
 
       <div className="layout">
         <aside className="sidebar" aria-label="축제 선택 및 목차">
-          {geoAsking && (
-            <p className="geo-notice" role="status">
-              내 주변 축제를 먼저 보여 드리려고 브라우저가 위치를 묻습니다. 거부해도 모든 기능을 쓸
-              수 있습니다.
-            </p>
-          )}
           <FestivalPicker
             festivals={bundle.festivals}
             summary={summary}
@@ -456,6 +450,13 @@ export default function App() {
         </aside>
 
         <main className="stack" id="main" tabIndex={-1}>
+          {/* 브라우저 권한 창은 왼쪽 위(사이드바)를 가리므로 안내는 본문 쪽에 둔다 */}
+          {geoAsking && (
+            <p className="geo-notice" role="status">
+              내 주변 축제를 먼저 보여 드리려고 브라우저가 위치를 묻습니다. 거부해도 모든 기능을 쓸
+              수 있습니다.
+            </p>
+          )}
           {/* 인쇄물은 화면을 떠나 결재판에 올라간다. 무슨 축제의 언제 기준 자료인지
               종이 자체에 남지 않으면 문서로 쓸 수 없다. */}
           {selected && forecast && (
