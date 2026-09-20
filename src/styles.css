@@ -179,9 +179,11 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 24px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  padding: 14px 24px;
+  /* 종합 수요 요약 배너와 같은 남색 — 화면의 '공문서 띠' 두 개가 같은 색을 쓴다 */
+  background: var(--kpis-bg);
+  color: #ffffff;
+  border-bottom: 1px solid var(--kpis-bg-deep);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -204,7 +206,7 @@ body {
   font-style: normal;
 }
 .brand__mark {
-  color: var(--text-primary);
+  color: #ffffff;
   text-decoration: none;
 }
 .brand__mark:hover {
@@ -212,14 +214,14 @@ body {
   text-underline-offset: 4px;
 }
 .brand__mark:focus-visible {
-  outline: 2px solid var(--series-mirifesta);
+  outline: 2px solid #ffffff;
   outline-offset: 3px;
   border-radius: 2px;
 }
 
 .brand__tag {
   font-size: 13px;
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.82); /* 남색 위 8.4:1 */
 }
 
 .topbar__meta {
@@ -227,7 +229,37 @@ body {
   align-items: center;
   gap: 12px;
   font-size: 13px;
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.82);
+}
+/* 상단 바 안 인쇄 버튼 — 바탕이 이미 남색이라 한 단계 밝은 남색으로 */
+.topbar .print-btn {
+  background: var(--kpis-bg-edge);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.topbar .print-btn:hover {
+  background: #4a6fb3;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+.topbar .print-btn:focus-visible {
+  outline-color: #ffffff;
+}
+/* 테마 전환은 흰 알약 그대로 — 남색 위에서 또렷하게 */
+.topbar .theme-switch {
+  background: #ffffff;
+  border-color: rgba(255, 255, 255, 0.6);
+}
+.topbar .theme-switch button:focus-visible {
+  outline: 2px solid var(--series-mirifesta);
+  outline-offset: -2px;
+}
+@media print {
+  .topbar { background: #ffffff; color: var(--text-primary); border-bottom-color: var(--border); }
+  .topbar .brand__mark { color: var(--text-primary); }
+  .topbar .brand__tag, .topbar .topbar__meta { color: var(--text-muted); }
+}
+@media (forced-colors: active) {
+  .topbar { background: Canvas; color: CanvasText; }
+  .topbar .brand__mark { color: CanvasText; }
 }
 
 .layout {
@@ -527,7 +559,11 @@ body {
   background: var(--brief-bg);
   border: 1px solid transparent;
   border-radius: var(--radius);
-  box-shadow: none;
+  /* 다른 카드와 같은 세 겹 그림자 — 면색만으로는 배경에 묻힌다 */
+  box-shadow:
+    0 1px 2px rgba(17, 24, 39, 0.04),
+    0 4px 6px -1px rgba(17, 24, 39, 0.05),
+    0 12px 24px -6px rgba(17, 24, 39, 0.06);
   padding: 24px 24px 20px;
 }
 :root { --brief-bg: #e9f0fa; }           /* 본문 글자 #111827 대비 16.7:1 */
@@ -537,8 +573,10 @@ body {
   border-color: var(--border);
 }
 @media print {
-  .brief { border-color: var(--border); }
+  .brief { border-color: var(--border); box-shadow: none; }
 }
+:root[data-theme='contrast'] .brief,
+:root[data-theme='dark'] .brief { box-shadow: none; }
 @media (forced-colors: active) {
   .brief { border-color: CanvasText; }
 }
