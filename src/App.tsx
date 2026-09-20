@@ -629,7 +629,8 @@ export default function App() {
                     />
                   </div>
                   <p className="card__sub">
-                    수용 여력 대비 예상 방문 규모. 쏠림이 발생하는 날을 먼저 찾습니다.
+                    예상 방문객이 이 지역 수용 한계의 몇 %인지를 날짜별로 봅니다. 쏠림이 발생하는
+                    날을 먼저 찾습니다.
                   </p>
                   <div className="input-row input-row--inline">
                     <label className="budget-input">

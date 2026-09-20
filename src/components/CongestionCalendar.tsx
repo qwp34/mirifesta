@@ -65,10 +65,18 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
       </div>
       <ul className="method method__list">
         <li>
-          큰 숫자 — 그날 <strong>예상 방문객</strong> / 아래 백분율 — <strong>혼잡도</strong>
+          큰 숫자 — 그날 <strong>예상 방문객</strong> / 아래 백분율 —{' '}
+          <strong>수용 한계 대비 혼잡도</strong>
         </li>
-        <li>혼잡도 100% = 과거 2년간 이 지역이 실제로 감당해 본 최대 방문 규모(상위 1%)</li>
-        <li>100% 초과 = 전례 없는 규모</li>
+        <li>
+          혼잡도 100% = 과거 2년간 이 지역이 실제로 감당해 본 최대 방문 규모(상위 1%). 실무자가
+          입력한 수용 인원이 있으면 그 값
+        </li>
+        <li>
+          등급 기준 — <strong>여유</strong> 70% 미만 · <strong>보통</strong> 70~89% ·{' '}
+          <strong>주의</strong> 90~100% (인력·주차 여유 확보) · <strong>위험</strong> 100% 초과
+          (전례 없는 규모 — 사전 예약·입장 분산·셔틀 증차 검토)
+        </li>
         <li>
           위에 파란 띠가 있는 칸이 축제 기간 (차트의 미리페스타 예측선과 같은 색) · 옅게 표시된 날은
           기간 밖 · 붉은 날짜는 공휴일

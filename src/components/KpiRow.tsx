@@ -69,7 +69,7 @@ export function KpiRow({ forecast, asOf }: { forecast: Forecast; asOf?: string }
         </div>
 
         <div className={`kpi${peakTone}`}>
-          <span className="kpi__label">최대 혼잡도</span>
+          <span className="kpi__label">최대 혼잡도 (수용 한계 대비)</span>
           <p className="kpi__value">
             {peak.congestion}
             <span className="kpi__unit">%</span>

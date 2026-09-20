@@ -401,7 +401,7 @@ export function FestivalMap({
               {active.s ? (
                 <dl className="map__card-stats">
                   <div>
-                    <dt>피크 혼잡도</dt>
+                    <dt>피크 혼잡도 (수용 한계 대비)</dt>
                     <dd>
                       <span className={`map__chip map__chip--${active.s.peakLevel}`}>
                         {LEVEL_LABEL[active.s.peakLevel]}
