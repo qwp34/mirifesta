@@ -1,0 +1,103 @@
+# 방문자·축제·집중률 갱신 (공공데이터포털) — self-hosted 러너
+#   매주 월요일 03:00 KST 증분 + 매월 1일 전체. 관광 빅데이터는 30~40일 지연 공표라
+#   매일 돌릴 값어치가 없다(검색은 refresh-search.yml 이 매일 클라우드에서 갱신).
+#
+# 실행 위치: self-hosted 러너 (담당자 PC). 공공데이터포털(apis.data.go.kr)은 해외 IP 를
+# 차단하므로 GitHub 호스팅 러너에서는 연결되지 않는다.
+#   러너 등록: Settings → Actions → Runners → New self-hosted runner (Windows) → 안내대로 설치 후
+#   `.\run.cmd`(창 유지) 또는 서비스 등록(`.\svc.cmd install`, 관리자 권한). PC 가 켜져 있는 시각에만 실행.
+#
+# 필요한 저장소 Secret: ENV (로컬 .env 내용을 통째로 붙여 넣은 것)
+name: refresh-visitors
+
+on:
+  schedule:
+    - cron: '0 18 * * 0'   # 매주 월요일 03:00 KST — 증분
+    - cron: '0 18 1 * *'   # 매월 1일 03:00 KST — 전체
+  workflow_dispatch:
+    inputs:
+      full:
+        description: '전체 재수집 (증분이 아니라 3년치 전부)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: self-hosted
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash   # Windows 러너에서도 Git Bash 로 실행 — 아래 스크립트가 sh 문법이다
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      - name: .env 복원 (Secret ENV)
+        env:
+          ENV_FILE: ${{ secrets.ENV }}
+        run: |
+          if [ -z "$ENV_FILE" ]; then
+            echo "::error::저장소 Secret ENV 가 비어 있습니다. 로컬 .env 내용을 ENV 라는 이름으로 등록하세요."
+            exit 1
+          fi
+          printf '%s\n' "$ENV_FILE" > .env
+          echo "키 $(grep -c '=' .env)개 복원"
+
+      - name: 수집 모드 결정
+        id: mode
+        run: |
+          if [ "${{ github.event.schedule }}" = "0 18 1 * *" ] || [ "${{ github.event.inputs.full }}" = "true" ]; then
+            echo "flag=" >> "$GITHUB_OUTPUT"; echo "전체 수집"
+          else
+            echo "flag=--incremental" >> "$GITHUB_OUTPUT"; echo "증분 수집"
+          fi
+
+      - name: 축제·방문자·집중률 수집 (전국)
+        run: npm run fetch:data -- --limit=0 ${{ steps.mode.outputs.flag }}
+
+      - name: 요약 지표 계산
+        run: npm run summarize
+
+      - name: 백테스트 (정확도 패널)
+        run: npm run backtest
+
+      - name: 검색어 트렌드
+        continue-on-error: true
+        run: npm run fetch:trends
+
+      - name: 검색광고 월간 검색수 (건수 환산 계수)
+        continue-on-error: true
+        run: npm run fetch:volume
+
+      - name: 브리핑 생성
+        continue-on-error: true
+        run: npm run gen:brief
+
+      - name: 회귀 테스트
+        run: npm test
+
+      - name: 변경분 커밋
+        run: |
+          rm -f .env public/data/bundle.backup.json
+          git config user.name "mirifesta-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "변경 없음 — 커밋하지 않음"
+            exit 0
+          fi
+          git commit -m "data: 방문자 자동 갱신 $(TZ=Asia/Seoul date +%Y-%m-%d)"
+          git pull --rebase --autostash origin main || true
+          git push
