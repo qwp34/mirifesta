@@ -20,6 +20,7 @@ import { ActionReport } from './components/ActionReport'
 import { DashboardSkeleton, EmptyState } from './components/Placeholders'
 import { AccuracyPanel } from './components/AccuracyPanel'
 import { FestivalMap } from './components/FestivalMap'
+import { SectionIcon } from './components/SectionIcon'
 
 const DEFAULT_BUDGET = 300_000_000
 
@@ -112,7 +113,10 @@ export default function App() {
     <section className="card" id="map">
       <div className="card__head">
         <div className="card__head-row">
-          <h2 className="card__title">전국 축제 현황</h2>
+          <h2 className="card__title">
+            <SectionIcon name="map" />
+            전국 축제 현황
+          </h2>
         </div>
         <p className="card__sub">
           같은 시기에 다른 지역은 어디가 붐비는지 한눈에 봅니다. 점의 색은 각 축제 피크일의 혼잡도,
@@ -126,12 +130,10 @@ export default function App() {
           selectedId={selectedId}
           onSelect={(id) => {
             setSelectedId(id)
-            document
-              .getElementById('brief')
-              ?.scrollIntoView({
-                behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-                block: 'start',
-              })
+            document.getElementById('brief')?.scrollIntoView({
+              behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+              block: 'start',
+            })
           }}
         />
       </div>
@@ -475,7 +477,10 @@ export default function App() {
               <section className="card" id="forecast">
                 <div className="card__head">
                   <div className="card__head-row">
-                    <h2 className="card__title">일별 방문객 예측</h2>
+                    <h2 className="card__title">
+                      <SectionIcon name="forecast" />
+                      일별 방문객 예측
+                    </h2>
                     <SourcesButton
                       onClick={() =>
                         setSources({
@@ -510,7 +515,10 @@ export default function App() {
                 <section className="card" id="trend">
                   <div className="card__head">
                     <div className="card__head-row">
-                      <h2 className="card__title">검색 관심도 — 선행 지표</h2>
+                      <h2 className="card__title">
+                        <SectionIcon name="search" />
+                        검색 관심도 — 선행 지표
+                      </h2>
                       <SourcesButton
                         onClick={() => setSources({ title: '검색 관심도', scope: 'trend' })}
                       />
@@ -607,7 +615,10 @@ export default function App() {
               <section className="card" id="congestion">
                 <div className="card__head">
                   <div className="card__head-row">
-                    <h2 className="card__title">일자별 혼잡도</h2>
+                    <h2 className="card__title">
+                      <SectionIcon name="congestion" />
+                      일자별 혼잡도
+                    </h2>
                     <SourcesButton
                       onClick={() =>
                         setSources({
@@ -661,7 +672,10 @@ export default function App() {
                   <div className="festival-head">
                     <div>
                       <div className="card__head-row">
-                        <h2 className="card__title">예산 · 인프라 배분 리포트</h2>
+                        <h2 className="card__title">
+                          <SectionIcon name="budget" />
+                          예산 · 인프라 배분 리포트
+                        </h2>
                         <SourcesButton
                           onClick={() =>
                             setSources({
@@ -717,7 +731,10 @@ export default function App() {
                 <section className="card card--plain" id="accuracy">
                   <div className="card__head">
                     <div className="card__head-row">
-                      <h2 className="card__title">예측 정확도 검증</h2>
+                      <h2 className="card__title">
+                        <SectionIcon name="accuracy" />
+                        예측 정확도 검증
+                      </h2>
                     </div>
                     <p className="card__sub">
                       과거 축제를 가려놓고 예측한 뒤 실측과 대조한 결과입니다. 맞은 정도와 틀린
@@ -732,7 +749,10 @@ export default function App() {
 
               <section className="card card--plain" id="sources">
                 <div className="card__head">
-                  <h2 className="card__title">산출 근거</h2>
+                  <h2 className="card__title">
+                    <SectionIcon name="sources" />
+                    산출 근거
+                  </h2>
                   <p className="card__sub">
                     화면의 모든 수치가 어디서 왔는지 밝힙니다. 법령이 정한 기준과 본 서비스가
                     제안하는 기준을 구분해 표기했습니다.

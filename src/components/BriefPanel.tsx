@@ -1,4 +1,5 @@
 import type { Brief, BriefLine } from '../lib/report'
+import { SectionIcon } from './SectionIcon'
 
 /**
  * 세 줄의 앞 라벨은 '무슨 종류의 문장인가'를 알리는 구분자다.
@@ -37,7 +38,12 @@ function KindIcon({ kind, level }: { kind: BriefLine['kind']; level: Brief['leve
     if (level === 'critical' || level === 'serious') {
       return (
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path d="M10 2.8L18 16.8H2L10 2.8z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+          <path
+            d="M10 2.8L18 16.8H2L10 2.8z"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
           <path d="M10 8v3.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
           <circle cx="10" cy="14" r="0.95" fill="currentColor" />
         </svg>
@@ -87,10 +93,12 @@ export function BriefPanel({ brief }: { brief: Brief }) {
   return (
     <section className={`brief brief--${brief.level}`} id="brief">
       <div className="brief__head">
-        <span className="brief__eyebrow">
+        {/* 다른 섹션 제목과 같은 급으로 맞춘다. 판정문이 그 아래에서 크게 선다 */}
+        <h2 className="card__title">
+          <SectionIcon name="brief" />
           {brief.generated ? '자동 생성 브리핑' : '핵심 브리핑'}
-        </span>
-        <h2 className="brief__verdict">{brief.verdict}</h2>
+        </h2>
+        <p className="brief__verdict">{brief.verdict}</p>
       </div>
       <ol className="brief__lines">
         {brief.lines.map((l) => (
