@@ -259,6 +259,9 @@ export default function App() {
       <a className="skip-link" href="#main">
         본문 바로가기
       </a>
+      <a className="skip-link skip-link--2" href="#section-nav">
+        목차 바로가기
+      </a>
       <header className="topbar">
         <div className="brand">
           {/* 로고는 '처음으로' — 축제 선택을 기본값으로 되돌리고 맨 위로 */}

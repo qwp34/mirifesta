@@ -14,18 +14,6 @@ interface Section {
  */
 const EDITABLE = /^(INPUT|TEXTAREA|SELECT)$/
 
-/** 지금 화면 상단에 걸려 있는 섹션 — 목차로 건너뛸 때 그 항목에 초점을 준다 */
-function currentSectionId(ids: string[]): string | null {
-  const line = 120
-  let best: string | null = null
-  for (const id of ids) {
-    const el = document.getElementById(id)
-    if (!el) continue
-    if (el.getBoundingClientRect().top <= line) best = id
-  }
-  return best ?? ids[0] ?? null
-}
-
 export function SectionNav({ sections }: { sections: Section[] }) {
   const listRef = useRef<HTMLUListElement>(null)
 
@@ -38,10 +26,12 @@ export function SectionNav({ sections }: { sections: Section[] }) {
     history.replaceState(null, '', `#${id}`)
   }
 
-  /* 키보드 길 —
-       본문 어디서든 ← : 지금 보고 있는 섹션의 목차 항목으로 초점 이동
-       목차에서 ↑↓   : 이웃 항목으로,  → 또는 Enter : 그 섹션으로 이동해 제목에 초점
-     입력칸 안에서는 화살표가 커서 이동이므로 건드리지 않는다. */
+  /* 키보드 규약 — 정부24·KOSIS 같은 공공 사이트와 같은 브라우저 기본 방식을 따른다.
+       Tab / Shift+Tab : 조작 요소 사이 이동 (본문 ↔ 목차 포함)
+       ↑↓ (본문)       : 브라우저 기본 = 페이지 스크롤. 가로채지 않는다
+       ↑↓ (목차 안)    : 이웃 항목으로 — 목록 위젯 안에서만 화살표를 쓰는 WAI-ARIA 관행
+       Enter 또는 →    : 그 섹션으로 이동해 제목에 초점
+     본문에서 목차로 가는 지름길은 페이지 첫 요소인 "본문 바로가기" 옆의 "목차 바로가기" 링크다. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const active = document.activeElement as HTMLElement | null
@@ -71,28 +61,13 @@ export function SectionNav({ sections }: { sections: Section[] }) {
         }
         return
       }
-
-      // 본문(지도 점처럼 좌우 화살표를 스스로 쓰는 요소는 제외)
-      if (e.key === 'ArrowLeft' && !active.closest('.map__svg, [role="dialog"]')) {
-        // 초점이 어느 섹션 안에 있으면 그 섹션, 아니면 화면 상단에 걸린 섹션
-        const id =
-          active.closest<HTMLElement>('section[id], [id]')?.id &&
-          sections.some((s) => s.id === active.closest<HTMLElement>('section[id]')?.id)
-            ? active.closest<HTMLElement>('section[id]')!.id
-            : currentSectionId(sections.map((s) => s.id))
-        const target = links.find((a) => a.getAttribute('href') === `#${id}`) ?? links[0]
-        if (target) {
-          e.preventDefault()
-          target.focus()
-        }
-      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [sections])
 
   return (
-    <nav className="card section-nav" aria-label="화면 내 이동">
+    <nav className="card section-nav" id="section-nav" aria-label="화면 내 이동" tabIndex={-1}>
       <div className="card__head">
         <h2 className="card__title">목차</h2>
       </div>
