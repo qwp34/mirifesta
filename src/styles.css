@@ -2863,3 +2863,76 @@ body {
     border: 1px solid CanvasText;
   }
 }
+
+/* ── 인쇄 항목 선택 ─────────────────────── */
+.modal--narrow {
+  width: min(440px, calc(100vw - 32px));
+}
+.print-form__list {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+}
+.print-form__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 15px;
+  color: var(--text-primary);
+  cursor: pointer;
+  border-bottom: 1px solid var(--grid);
+}
+.print-form__item--all {
+  font-weight: 700;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 4px;
+}
+.print-form__item input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--series-mirifesta);
+  flex: none;
+}
+.print-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.print-form__actions .toggle {
+  min-height: 40px;
+  padding: 6px 20px;
+}
+.print-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media print {
+  /* 인쇄 항목 선택에서 뺀 섹션 */
+  [data-print='off'] {
+    display: none !important;
+  }
+  /* 정확도 표는 179건 전부가 아니라 지금 보는 축제 행만 — 전체 요약 수치는 표 위에 이미 있다 */
+  .accuracy__scroll {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .accuracy__scroll tbody tr:not([aria-current='true']) {
+    display: none;
+  }
+  .accuracy__print-note {
+    display: block !important;
+  }
+}
+.accuracy__print-note {
+  display: none;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}

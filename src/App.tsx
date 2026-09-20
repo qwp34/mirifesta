@@ -22,6 +22,7 @@ import { DashboardSkeleton, EmptyState } from './components/Placeholders'
 import { AccuracyPanel } from './components/AccuracyPanel'
 import { FestivalMap } from './components/FestivalMap'
 import { SectionIcon } from './components/SectionIcon'
+import { PrintDialog } from './components/PrintDialog'
 
 const DEFAULT_BUDGET = 300_000_000
 
@@ -54,6 +55,15 @@ export default function App() {
   // 수용 한계(만 명). 비워두면 과거 실적으로 추정한다 — 담당자가 자기 숫자를 아는 경우에만 쓴다.
   const [capacityInput, setCapacityInput] = useState('')
   const [sources, setSources] = useState<SourcesRequest | null>(null)
+  // 인쇄 항목 선택. printOff 에 든 섹션은 data-print="off" 가 붙어 종이에서 빠진다.
+  const [printOpen, setPrintOpen] = useState(false)
+  const [printOff, setPrintOff] = useState<Set<string>>(new Set())
+  const printAttr = (id: string) => (printOff.has(id) ? 'off' : undefined)
+  useEffect(() => {
+    const clear = () => setPrintOff(new Set())
+    window.addEventListener('afterprint', clear)
+    return () => window.removeEventListener('afterprint', clear)
+  }, [])
   // 방문자 원자료는 시군구 1곳당 약 52KB 다. 전국을 한꺼번에 받으면 첫 화면이 몇 MB를 기다린다.
   // 그래서 선택한 축제의 시군구만 받아 캐시에 쌓는다. 한 번 받은 곳은 다시 받지 않는다.
   const [seriesCache, setSeriesCache] = useState<Record<string, VisitorSeries>>({})
@@ -142,7 +152,7 @@ export default function App() {
   // 전국 점지도는 선택한 축제의 시군구 자료와 무관하게 bundle 만으로 그려진다.
   // 그래서 예측 화면이 못 뜨는 경우(자료 부족·불러오기 실패)에도 같이 보여 준다.
   const mapSection = bundle ? (
-    <section className="card" id="map">
+    <section className="card" id="map" data-print={printAttr('map')}>
       <div className="card__head">
         <div className="card__head-row">
           <h2 className="card__title">
@@ -237,6 +247,18 @@ export default function App() {
     return buildBrief(forecast, report)
   }, [forecast, report, selected, bundle])
 
+  // 목차와 인쇄 항목 선택이 같은 목록을 쓴다
+  const sectionList = [
+    { id: 'brief', label: brief?.generated ? '자동 생성 브리핑' : '핵심 브리핑' },
+    { id: 'forecast', label: '일별 방문객 예측' },
+    ...(trend ? [{ id: 'trend', label: '검색 관심도' }] : []),
+    { id: 'congestion', label: '일자별 혼잡도' },
+    { id: 'budget', label: '예산 · 인프라 배분' },
+    { id: 'map', label: '전국 축제 현황' },
+    ...(backtest ? [{ id: 'accuracy', label: '예측 정확도 검증' }] : []),
+    { id: 'sources', label: '산출 근거' },
+  ]
+
   if (error) {
     return (
       <div className="loading">
@@ -319,7 +341,7 @@ export default function App() {
             </span>
           )}
           <span>데이터 {new Date(bundle.generatedAt).toLocaleDateString('ko-KR')} 기준</span>
-          <button type="button" className="toggle print-btn" onClick={() => window.print()}>
+          <button type="button" className="toggle print-btn" onClick={() => setPrintOpen(true)}>
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path
                 d="M6 8V3.6h8V8"
@@ -340,7 +362,7 @@ export default function App() {
                 strokeLinejoin="round"
               />
             </svg>
-            보고서 인쇄
+            인쇄
           </button>
           <div className="theme-switch" role="group" aria-label="화면 모드">
             {(
@@ -367,6 +389,17 @@ export default function App() {
       </header>
 
       <SourcesDialog request={sources} onClose={() => setSources(null)} />
+      <PrintDialog
+        open={printOpen}
+        sections={sectionList}
+        onClose={() => setPrintOpen(false)}
+        onPrint={(excluded) => {
+          setPrintOff(new Set(excluded))
+          setPrintOpen(false)
+          // data-print 속성이 DOM 에 반영된 다음 프레임에 인쇄 대화상자를 연다
+          requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
+        }}
+      />
 
       <div className="layout">
         <aside className="sidebar" aria-label="축제 선택 및 목차">
@@ -378,23 +411,7 @@ export default function App() {
             origin={origin}
             onOriginChange={setOrigin}
           />
-          {forecast && (
-            <SectionNav
-              sections={[
-                {
-                  id: 'brief',
-                  label: brief?.generated ? '자동 생성 브리핑' : '핵심 브리핑',
-                },
-                { id: 'forecast', label: '일별 방문객 예측' },
-                ...(trend ? [{ id: 'trend', label: '검색 관심도' }] : []),
-                { id: 'congestion', label: '일자별 혼잡도' },
-                { id: 'budget', label: '예산 · 인프라 배분' },
-                { id: 'map', label: '전국 축제 현황' },
-                ...(backtest ? [{ id: 'accuracy', label: '예측 정확도 검증' }] : []),
-                { id: 'sources', label: '산출 근거' },
-              ]}
-            />
-          )}
+          {forecast && <SectionNav sections={sectionList} />}
           {/* 목차 아래 빈 자리는 억지로 채우지 않는다. 시선이 오른쪽 데이터로 가야 하므로
               가장 약한 톤으로 데이터 기준 시점만 남긴다. */}
           <p className="sidebar__stamp">
@@ -489,7 +506,7 @@ export default function App() {
 
               <KpiRow forecast={forecast} asOf={bundle.generatedAt} />
 
-              <BriefPanel brief={brief} />
+              <BriefPanel brief={brief} printOff={printOff.has('brief')} />
 
               {!isUpliftDetected(forecast) && (
                 <div className="notice">
@@ -517,7 +534,7 @@ export default function App() {
                 </div>
               )}
 
-              <section className="card" id="forecast">
+              <section className="card" id="forecast" data-print={printAttr('forecast')}>
                 <div className="card__head">
                   <div className="card__head-row">
                     <h2 className="card__title">
@@ -553,7 +570,7 @@ export default function App() {
               </section>
 
               {trend && (
-                <section className="card" id="trend">
+                <section className="card" id="trend" data-print={printAttr('trend')}>
                   <div className="card__head">
                     <div className="card__head-row">
                       <h2 className="card__title">
@@ -649,7 +666,7 @@ export default function App() {
                 </div>
               )}
 
-              <section className="card" id="congestion">
+              <section className="card" id="congestion" data-print={printAttr('congestion')}>
                 <div className="card__head">
                   <div className="card__head-row">
                     <h2 className="card__title">
@@ -713,7 +730,7 @@ export default function App() {
                 </div>
               </section>
 
-              <section className="card" id="budget">
+              <section className="card" id="budget" data-print={printAttr('budget')}>
                 <div className="card__head">
                   <div className="festival-head">
                     <div>
@@ -774,7 +791,11 @@ export default function App() {
               {mapSection}
 
               {backtest && (
-                <section className="card card--plain" id="accuracy">
+                <section
+                  className="card card--plain"
+                  id="accuracy"
+                  data-print={printAttr('accuracy')}
+                >
                   <div className="card__head">
                     <div className="card__head-row">
                       <h2 className="card__title">
@@ -792,7 +813,7 @@ export default function App() {
                 </section>
               )}
 
-              <section className="card card--plain" id="sources">
+              <section className="card card--plain" id="sources" data-print={printAttr('sources')}>
                 <div className="card__head">
                   <h2 className="card__title">
                     <SectionIcon name="sources" />

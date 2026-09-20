@@ -89,9 +89,13 @@ function KindIcon({ kind, level }: { kind: BriefLine['kind']; level: Brief['leve
   )
 }
 
-export function BriefPanel({ brief }: { brief: Brief }) {
+export function BriefPanel({ brief, printOff }: { brief: Brief; printOff?: boolean }) {
   return (
-    <section className={`brief brief--${brief.level}`} id="brief">
+    <section
+      className={`brief brief--${brief.level}`}
+      id="brief"
+      data-print={printOff ? 'off' : undefined}
+    >
       <div className="brief__head">
         {/* 다른 섹션 제목과 같은 급으로 맞춘다. 판정문이 그 아래에서 크게 선다 */}
         <h2 className="card__title">

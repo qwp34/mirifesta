@@ -138,6 +138,9 @@ export function AccuracyPanel({
           </tbody>
         </table>
       </div>
+      <p className="accuracy__print-note">
+        ※ 인쇄본에는 현재 축제의 검증 행만 표시. 전체 179건은 화면에서 확인.
+      </p>
 
       <ul className="method method__list">
         <li>
