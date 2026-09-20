@@ -1088,7 +1088,7 @@ body {
   font-weight: 700;
 }
 .calendar__holiday {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -2021,6 +2021,28 @@ body {
   font-size: 13.5px;
   line-height: 1.6;
   color: var(--text-secondary);
+}
+
+/* 본문 바로가기 — 포커스가 올 때만 화면 좌상단에 나타난다 */
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -48px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--series-mirifesta);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 12px;
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.stack:focus {
+  outline: none;
 }
 
 .sr-only {

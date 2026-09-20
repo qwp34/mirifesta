@@ -247,6 +247,10 @@ export default function App() {
 
   return (
     <div className="app">
+      {/* 키보드 사용자가 축제 목록·목차를 매번 건너뛰지 않게 — 정부 UI/UX 가이드의 첫 요소 */}
+      <a className="skip-link" href="#main">
+        본문 바로가기
+      </a>
       <header className="topbar">
         <div className="brand">
           <span className="brand__mark">
@@ -316,7 +320,7 @@ export default function App() {
       <SourcesDialog request={sources} onClose={() => setSources(null)} />
 
       <div className="layout">
-        <div className="sidebar">
+        <aside className="sidebar" aria-label="축제 선택 및 목차">
           <FestivalPicker
             festivals={bundle.festivals}
             summary={summary}
@@ -351,9 +355,9 @@ export default function App() {
               })}
             </time>
           </p>
-        </div>
+        </aside>
 
-        <div className="stack">
+        <main className="stack" id="main" tabIndex={-1}>
           {/* 인쇄물은 화면을 떠나 결재판에 올라간다. 무슨 축제의 언제 기준 자료인지
               종이 자체에 남지 않으면 문서로 쓸 수 없다. */}
           {selected && forecast && (
@@ -729,7 +733,7 @@ export default function App() {
               </section>
             </>
           )}
-        </div>
+        </main>
       </div>
     </div>
   )
