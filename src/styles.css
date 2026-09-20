@@ -825,13 +825,13 @@ body {
 .kpis {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  /* 왼쪽 위 → 오른쪽 아래로 한 방향 톤온톤. 같은 남색 안에서 명도만 움직여
-     가장 밝은 지점도 흰 글자 대비 8:1 이상 */
+  /* 왼쪽 위(어둡게) → 오른쪽 아래(살짝 밝게) 한 방향 톤온톤. 같은 남색 안에서 명도만 움직여
+     가장 밝은 오른쪽 아래(최대 혼잡도 칸)에서도 흰 글자 대비 8:1 이상 */
   background: linear-gradient(
     135deg,
-    var(--kpis-bg-edge) 0%,
-    var(--kpis-bg) 45%,
-    var(--kpis-bg-deep) 100%
+    var(--kpis-bg-deep) 0%,
+    var(--kpis-bg) 55%,
+    var(--kpis-bg-edge) 100%
   );
   color: #ffffff;
   border-radius: var(--radius);
