@@ -445,7 +445,7 @@ export default function App() {
                   <div>
                     <p className="notice__title">이 축제는 추가 유입이 확인되지 않았습니다</p>
                     <p className="notice__body">
-                      공사가 제공하는 방문자 데이터는 <strong>시군구 단위</strong>입니다.{' '}
+                      한국관광공사가 제공하는 방문자 데이터는 <strong>시군구 단위</strong>입니다.{' '}
                       {selected.signguNm}
                       처럼 평상시 방문 규모가 큰 지역에서는 중소규모 축제의 유입이 일별 변동폭 안에
                       묻혀 통계적으로 분리되지 않습니다. 근거 없는 숫자를 만들어내는 대신 검출되지
@@ -470,9 +470,9 @@ export default function App() {
                     />
                   </div>
                   <p className="card__sub">
-                    공사가 제공하는 집중률 예측은 요일 주기만 반영해 축제 기간에도 거의 평탄합니다.
-                    미리페스타는 같은 축제가 예년에 실제로 방문을 얼마나 늘렸는지를 반영해
-                    보정합니다.
+                    한국관광공사가 제공하는 집중률 예측은 요일 주기만 반영해 축제 기간에도 거의
+                    평탄합니다. 미리페스타는 같은 축제가 예년에 실제로 방문을 얼마나 늘렸는지를
+                    반영해 보정합니다.
                   </p>
                 </div>
                 <div className="card__body">

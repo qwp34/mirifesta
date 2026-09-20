@@ -6,7 +6,7 @@ import { EmptyState } from './Placeholders'
 
 const W = 900
 const H = 330
-const M = { top: 26, right: 74, bottom: 38, left: 58 }
+const M = { top: 26, right: 112, bottom: 38, left: 58 }
 const PLOT_W = W - M.left - M.right
 const PLOT_H = H - M.top - M.bottom
 /** 피크 위에 얹히는 두 줄 레이블(수치 + 혼잡 등급)이 차지하는 세로 공간 */
@@ -21,7 +21,6 @@ const HALO = {
   strokeWidth: 4,
   strokeLinejoin: 'round' as const,
 }
-
 
 function niceTicks(max: number, count = 4): number[] {
   const raw = max / count
@@ -128,7 +127,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
         </li>
         <li style={{ color: 'var(--series-official)' }}>
           <span className="legend__swatch legend__swatch--dashed" />
-          <span style={{ color: 'var(--text-secondary)' }}>공사 집중률 기준선</span>
+          <span style={{ color: 'var(--text-secondary)' }}>한국관광공사 집중률 기준선</span>
         </li>
       </ul>
 
@@ -211,18 +210,20 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
         />
 
         {/* x축 레이블 */}
-        {[...labelIdx].sort((a, b) => a - b).map((i) => (
-          <text
-            key={i}
-            x={x(i)}
-            y={M.top + PLOT_H + 19}
-            textAnchor="middle"
-            fontSize="12.5"
-            fill="var(--text-muted)"
-          >
-            {`${Number(days[i].d.slice(4, 6))}/${Number(days[i].d.slice(6, 8))}`}
-          </text>
-        ))}
+        {[...labelIdx]
+          .sort((a, b) => a - b)
+          .map((i) => (
+            <text
+              key={i}
+              x={x(i)}
+              y={M.top + PLOT_H + 19}
+              textAnchor="middle"
+              fontSize="12.5"
+              fill="var(--text-muted)"
+            >
+              {`${Number(days[i].d.slice(4, 6))}/${Number(days[i].d.slice(6, 8))}`}
+            </text>
+          ))}
 
         {/* 공사 기준선 */}
         {baselineSegments.map((d, i) => (
@@ -247,29 +248,52 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
           strokeLinecap="round"
         />
 
-        {/* 직접 레이블 */}
-        <text
-          x={x(n - 1) + 8}
-          y={y(days[n - 1].predicted) + 4}
-          fontSize="13"
-          fontWeight="650"
-          fill="var(--series-mirifesta)"
-          style={HALO}
-        >
-          미리페스타
-        </text>
-        {lastBaselineIdx >= 0 && days[lastBaselineIdx].baseline != null && (
-          <text
-            x={x(lastBaselineIdx) + 8}
-            y={y(days[lastBaselineIdx].baseline!) + 4}
-            fontSize="13"
-            fontWeight="650"
-            fill="var(--series-official)"
-            style={HALO}
-          >
-            공사 기준선
-          </text>
-        )}
+        {/* 직접 레이블 — 두 선의 끝값이 비슷하면 글자가 포개지므로 최소 간격을 두고 위아래로 민다 */}
+        {(() => {
+          const hasBase = lastBaselineIdx >= 0 && days[lastBaselineIdx].baseline != null
+          let yMine = y(days[n - 1].predicted) + 4
+          let yBase = hasBase ? y(days[lastBaselineIdx].baseline!) + 4 : Number.NaN
+          if (hasBase && x(lastBaselineIdx) > x(n - 1) - 60) {
+            const MIN_GAP = 17
+            const gap = yBase - yMine
+            if (Math.abs(gap) < MIN_GAP) {
+              const push = (MIN_GAP - Math.abs(gap)) / 2
+              if (gap >= 0) {
+                yMine -= push
+                yBase += push
+              } else {
+                yMine += push
+                yBase -= push
+              }
+            }
+          }
+          return (
+            <>
+              <text
+                x={x(n - 1) + 8}
+                y={yMine}
+                fontSize="13"
+                fontWeight="650"
+                fill="var(--series-mirifesta)"
+                style={HALO}
+              >
+                미리페스타
+              </text>
+              {hasBase && (
+                <text
+                  x={x(lastBaselineIdx) + 8}
+                  y={yBase}
+                  fontSize="13"
+                  fontWeight="650"
+                  fill="var(--series-official)"
+                  style={HALO}
+                >
+                  관광공사 기준선
+                </text>
+              )}
+            </>
+          )
+        })()}
 
         {/* 피크 표시 — 혼잡 등급을 색으로 함께 알린다 */}
         {(() => {
@@ -396,7 +420,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
             <div className="tooltip__row">
               <span className="tooltip__key">
                 <span className="tooltip__dot" style={{ background: 'var(--series-official)' }} />
-                공사 기준선
+                관광공사 기준선
               </span>
               <b>{manCount(hovered.baseline)} 명</b>
             </div>
@@ -420,7 +444,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
                 <th scope="col">날짜</th>
                 <th scope="col">요일</th>
                 <th scope="col">미리페스타</th>
-                <th scope="col">공사 기준선</th>
+                <th scope="col">관광공사 기준선</th>
                 <th scope="col">혼잡도</th>
               </tr>
             </thead>
