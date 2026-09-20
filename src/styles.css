@@ -106,6 +106,7 @@
 
 :root[data-theme='dark'] {
   --kpis-bg: #17306f;
+  --kpis-bg-edge: #1e3b82;
   --table-head: #232833;
   color-scheme: dark;
   --page: #0e1116;
@@ -796,6 +797,7 @@ body {
    짙은 단색 위에 흰 글자. --kpis-bg 는 서비스 기본색의 짙은 계열로, 흰 글자 대비 9.6:1. */
 :root {
   --kpis-bg: #1c3462;
+  --kpis-bg-edge: #26427a;       /* 톤온톤 — 같은 남색, 명도만 한 단계. 흰 글자 대비 8.4:1 */
   --kpis-line: rgba(255, 255, 255, 0.28);
   --kpis-muted: rgba(255, 255, 255, 0.82);
 }
@@ -803,7 +805,14 @@ body {
 .kpis {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  background: var(--kpis-bg);
+  /* 대각선 양끝만 아주 살짝 밝은 톤온톤. 가운데 70% 는 단색이라 어느 위치의 흰 글자도 대비 8:1 이상 */
+  background: linear-gradient(
+    135deg,
+    var(--kpis-bg-edge) 0%,
+    var(--kpis-bg) 30%,
+    var(--kpis-bg) 70%,
+    var(--kpis-bg-edge) 100%
+  );
   color: #ffffff;
   border-radius: var(--radius);
   overflow: hidden;
@@ -874,9 +883,10 @@ body {
 
 /* 첫 지표(예상 추가 방문객)만 크게 — 화면에서 가장 먼저 읽혀야 하는 숫자 하나 */
 .kpi:first-child .kpi__value {
-  font-size: 38px;
+  font-size: 34px;
   font-weight: 800;
   letter-spacing: -0.03em;
+  flex-wrap: nowrap; /* '명' 이 다음 줄로 떨어지지 않게 */
 }
 
 .kpi__unit {
