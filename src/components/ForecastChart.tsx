@@ -148,19 +148,6 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
               height={PLOT_H}
               fill="var(--band-fill)"
             />
-            {/* 면만으로는 어디서 시작하고 끝나는지 경계가 흐리다.
-                양쪽 끝에 세로선을 세워 구간을 확정한다. */}
-            {[bandStart, bandEnd].map((bx) => (
-              <line
-                key={bx}
-                x1={bx}
-                x2={bx}
-                y1={M.top}
-                y2={M.top + PLOT_H}
-                stroke="var(--band-edge)"
-                strokeWidth="1"
-              />
-            ))}
             <text
               x={(bandStart + bandEnd) / 2}
               y={M.top - 9}
@@ -185,6 +172,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
               y2={y(t)}
               stroke="var(--grid)"
               strokeWidth="1"
+              strokeDasharray="3 3"
             />
             <text
               x={M.left - 10}
@@ -232,7 +220,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
             d={d}
             fill="none"
             stroke="var(--series-official)"
-            strokeWidth="2"
+            strokeWidth="1.75"
             strokeDasharray="5 4"
             strokeLinecap="round"
           />
@@ -243,7 +231,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
           d={predictedPath}
           fill="none"
           stroke="var(--series-mirifesta)"
-          strokeWidth="2"
+          strokeWidth="3"
           strokeLinejoin="round"
           strokeLinecap="round"
         />
@@ -323,32 +311,55 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
                 stroke="var(--surface)"
                 strokeWidth="2"
               />
-              <text
-                x={x(peakIdx)}
-                y={y(days[peakIdx].predicted) - 17}
-                textAnchor="middle"
-                fontSize="13"
-                fontWeight="700"
-                fill="var(--text-primary)"
-                style={{ fontVariantNumeric: 'tabular-nums', ...HALO }}
-              >
-                {days[peakIdx].predicted.toLocaleString('ko-KR')}명
-              </text>
-              <text
-                x={x(peakIdx)}
-                y={y(days[peakIdx].predicted) - 30}
-                textAnchor="middle"
-                fontSize="12.5"
-                fontWeight="700"
-                fill={tone}
-                style={HALO}
-              >
-                {lv === 'critical'
-                  ? `위험 ${days[peakIdx].congestion}%`
-                  : lv === 'high'
-                    ? `주의 ${days[peakIdx].congestion}%`
-                    : `${days[peakIdx].congestion}%`}
-              </text>
+              {(() => {
+                /* 텍스트에 흰 테두리를 두르는 대신, 흰 상자 안에 넣는다.
+                   상자 폭은 글자 수로 어림한다 — 한글 0.95em, 숫자·기호 0.6em (13px 기준). */
+                const d = days[peakIdx]
+                const label =
+                  lv === 'critical'
+                    ? '위험'
+                    : lv === 'high'
+                      ? '주의'
+                      : lv === 'normal'
+                        ? '보통'
+                        : '여유'
+                const text = `${label} ${d.congestion}% · ${d.predicted.toLocaleString('ko-KR')}명`
+                const em = 13
+                const width =
+                  [...text].reduce((a, ch) => a + (/[가-힣]/.test(ch) ? 0.95 : 0.6) * em, 0) +
+                  em * 1.6 +
+                  14 // 앞의 색점 자리
+                const h = 24
+                const cx = x(peakIdx)
+                const cy = y(d.predicted) - 16 - h / 2
+                // 차트 밖으로 나가지 않게 좌우로 민다
+                const bx = Math.min(M.left + PLOT_W - width, Math.max(M.left, cx - width / 2))
+                return (
+                  <g>
+                    <rect
+                      x={bx}
+                      y={cy - h / 2}
+                      width={width}
+                      height={h}
+                      rx="6"
+                      fill="var(--surface)"
+                      stroke="var(--border)"
+                      strokeWidth="1"
+                    />
+                    <circle cx={bx + 12} cy={cy} r="4" fill={tone} />
+                    <text
+                      x={bx + 21}
+                      y={cy + 4.5}
+                      fontSize={em}
+                      fontWeight="700"
+                      fill="var(--text-primary)"
+                      style={{ fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      {text}
+                    </text>
+                  </g>
+                )
+              })()}
             </>
           )
         })()}
