@@ -22,13 +22,16 @@ interface Props {
   summary: Record<string, FestivalSummary>;
   selectedId: string;
   onSelect: (id: string) => void;
+  /** 접속 위치. 첫 화면에서 App 이 한 번 물어 넘겨준다. 없으면 버튼을 눌렀을 때 다시 묻는다. */
+  origin: LatLng | null;
+  onOriginChange: (at: LatLng) => void;
 }
 
 /**
  * 담당 축제 선택기.
  *
  * 실무자는 자기 지자체의 축제 하나를 붙들고 일한다. 전국 목록이 늘 펼쳐져 있을 이유가 없어서
- * 평소에는 선택한 축제만 보여주고, 바꿀 때만 펼친다. 펼치면 증폭이 큰 순으로 정렬된
+ * 평소에는 선택한 축제만 보여주고, 바꿀 때만 펼친다. 펼치면 내 주변 순(위치 모르면 증폭 순)으로 정렬된
  * 전체 목록이 그대로 나오므로 "어느 축제가 급한가"를 비교하는 용도로도 여전히 쓸 수 있다.
  */
 export function FestivalPicker({
@@ -36,30 +39,28 @@ export function FestivalPicker({
   summary,
   selectedId,
   onSelect,
+  origin,
+  onOriginChange,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // 내 주변 순 정렬. 위치는 버튼을 눌렀을 때만 묻는다 — 마운트 시 권한 창을 띄우면
-  // 실무자가 왜 묻는지 모른 채 거부하고, 그 뒤엔 브라우저가 다시 묻지 않는다.
-  const [sortMode, setSortMode] = useState<SortMode>("uplift");
-  const [origin, setOrigin] = useState<LatLng | null>(null);
+  // 기본은 내 주변 순. 위치를 모르면(거부·미지원·아직 응답 전) 추가 방문객 순으로 보여 준다.
+  const [sortMode, setSortMode] = useState<SortMode>("distance");
+  const effectiveMode: SortMode = sortMode === "distance" && origin ? "distance" : "uplift";
   const [locating, setLocating] = useState(false);
   const [geoMessage, setGeoMessage] = useState("");
 
   async function sortByDistance() {
-    if (origin) {
-      setSortMode("distance");
-      return;
-    }
+    setSortMode("distance");
+    if (origin) return;
     setLocating(true);
     setGeoMessage("");
     const result = await locate();
     setLocating(false);
     if (result.ok) {
-      setOrigin(result.at);
-      setSortMode("distance");
+      onOriginChange(result.at);
     } else {
       // 실패하면 정렬 상태를 건드리지 않는다 — 기본 순서가 그대로 남는다
       setGeoMessage(GEO_FAIL_MESSAGE[result.why]);
@@ -80,7 +81,7 @@ export function FestivalPicker({
             f.title.includes(q) || f.signguNm.includes(q) || f.addr.includes(q),
         )
       : festivals;
-    if (sortMode === "distance" && origin) {
+    if (effectiveMode === "distance" && origin) {
       // 좌표가 없는 축제는 맨 뒤로
       const dist = (f: Festival) =>
         Number.isFinite(f.lat) && Number.isFinite(f.lng)
@@ -93,10 +94,10 @@ export function FestivalPicker({
         (summary[b.id]?.upliftVisitors ?? -1) -
         (summary[a.id]?.upliftVisitors ?? -1),
     );
-  }, [festivals, query, summary, sortMode, origin]);
+  }, [festivals, query, summary, effectiveMode, origin]);
 
   function distanceOf(f: Festival): string {
-    if (sortMode !== "distance" || !origin) return "";
+    if (effectiveMode !== "distance" || !origin) return "";
     if (!Number.isFinite(f.lat) || !Number.isFinite(f.lng)) return "좌표 없음";
     return formatKm(haversineKm(origin, f));
   }
@@ -202,20 +203,20 @@ export function FestivalPicker({
               <button
                 type="button"
                 className="toggle picker__sort-btn"
-                aria-pressed={sortMode === "uplift"}
-                onClick={() => setSortMode("uplift")}
-              >
-                추가 방문객 순
-              </button>
-              <button
-                type="button"
-                className="toggle picker__sort-btn"
-                aria-pressed={sortMode === "distance"}
+                aria-pressed={effectiveMode === "distance"}
                 aria-busy={locating}
                 disabled={locating}
                 onClick={sortByDistance}
               >
                 {locating ? "위치 확인 중…" : "내 주변 순"}
+              </button>
+              <button
+                type="button"
+                className="toggle picker__sort-btn"
+                aria-pressed={effectiveMode === "uplift"}
+                onClick={() => setSortMode("uplift")}
+              >
+                추가 방문객 순
               </button>
             </div>
             <p className="picker__geo-status" role="status" aria-live="polite">
