@@ -351,7 +351,12 @@ body {
 
 .picker__item:hover { background: var(--surface); }
 
-.picker__item[aria-current='true'] { background: var(--surface); border-color: var(--series-mirifesta); }
+.picker__item[aria-current='true'] {
+  background: var(--surface);
+  border-color: var(--series-mirifesta);
+  /* 현재 보고 있는 축제 — 왼쪽 굵은 선이 '여기'라고 가리킨다 (목록 활성 표시) */
+  box-shadow: inset 4px 0 0 var(--kpis-bg);
+}
 
 .picker__name {
   font-size: 15px; font-weight: 600; display: block;
@@ -538,7 +543,7 @@ body {
 }
 
 .brief--warning .brief__line--risk .brief__icon {
-  color: var(--warning);
+  color: var(--chip-serious); /* '주의' 는 머리글 배지·달력 칩과 같은 색 — 의미색은 한 코드로 */
 }
 
 .brief--good .brief__line--risk .brief__icon {
@@ -552,7 +557,7 @@ body {
 }
 
 .brief--warning .brief__line--risk .brief__tag {
-  color: var(--warning-ink);
+  color: var(--chip-serious);
   background: var(--serious-wash);
 }
 
@@ -816,7 +821,7 @@ body {
 
 .kpi {
   min-width: 0;
-  padding: 20px 20px 20px;
+  padding: 20px 24px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1414,7 +1419,7 @@ body {
 }
 
 .advisory--warning .advisory__icon {
-  color: var(--warning);
+  color: var(--chip-serious);
 }
 
 .advisory--good {
@@ -2103,6 +2108,20 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* 화면의 핵심 행동 하나만 채운 버튼으로 — 나머지(테마)는 테두리형으로 남겨 위계를 만든다 */
+  background: var(--kpis-bg);
+  border-color: var(--kpis-bg);
+  color: #ffffff;
+  font-weight: 700;
+}
+.print-btn:hover {
+  background: #142a52;
+  border-color: #142a52;
+  color: #ffffff;
+}
+.print-btn:focus-visible {
+  outline: 2px solid var(--series-mirifesta);
+  outline-offset: 2px;
 }
 
 .print-btn svg {
