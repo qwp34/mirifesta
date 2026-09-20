@@ -541,11 +541,16 @@ export default function App() {
                                     : undefined,
                             }}
                           >
-                            {trend.vsLastYear >= 1 ? '+' : ''}
-                            {Math.round((trend.vsLastYear - 1) * 100)}%
+                            {trend.vsLastYear.toFixed(1)}배
                           </p>
+                          {/* 데이터랩은 검색 '건수'를 주지 않는다 — 기간 최대를 100으로 둔 상대 지수뿐이다.
+                              지수 원값을 함께 적어 배수가 어디서 나왔는지 보이게 한다. 건수로 환산하면 지어낸 숫자가 된다. */}
                           <p className="trend-stat__note">
-                            현재 D{trend.currentDday} 기준 최근 7일 관심도
+                            관심도 지수{' '}
+                            {trend.recentIndex ? Math.round(trend.recentIndex.lastYear) : '—'} →{' '}
+                            {trend.recentIndex ? Math.round(trend.recentIndex.thisYear) : '—'} ·
+                            최근 7일 평균 (D
+                            {trend.currentDday})
                           </p>
                         </div>
                       )}

@@ -26,6 +26,8 @@ export interface TrendAnalysis {
   currentDday: number
   /** 작년 같은 시점 대비 올해 관심도 배수 */
   vsLastYear: number | null
+  /** 최근 7일 관심도 지수 평균 — 올해 / 작년 같은 시점. 데이터랩 지수(최대 100)라 '건수'가 아니다 */
+  recentIndex: { thisYear: number; lastYear: number } | null
   /** 작년에 검색이 본격적으로 오르기 시작한 D-day */
   liftoffDday: number | null
   /** 작년 정렬 기준이 된 실제 날짜 (= 작년 검색 피크일) */
@@ -92,6 +94,7 @@ export function analyzeTrend(
 
   // 작년 같은 시점 대비 — 최근 7일 평균끼리 비교
   let vsLastYear: number | null = null
+  let recentIndex: { thisYear: number; lastYear: number } | null = null
   if (thisYear.length >= 3) {
     const window = thisYear.slice(-7)
     const from = window[0].dday
@@ -99,7 +102,10 @@ export function analyzeTrend(
     const ref = lastYear.filter((p) => p.dday >= from && p.dday <= to)
     const a = mean(window.map((p) => p.ratio))
     const b = mean(ref.map((p) => p.ratio))
-    if (b > 0.5) vsLastYear = a / b
+    if (b > 0.5) {
+      vsLastYear = a / b
+      recentIndex = { thisYear: a, lastYear: b }
+    }
   }
 
   // 작년 기준선: 개막 70~40일 전의 조용한 구간
@@ -122,6 +128,7 @@ export function analyzeTrend(
     lastYear,
     currentDday,
     vsLastYear,
+    recentIndex,
     liftoffDday,
     lastAnchorDate: lastStart,
     anchorShift,
