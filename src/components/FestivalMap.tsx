@@ -121,6 +121,10 @@ export function FestivalMap({
   const [outline, setOutline] = useState<KoreaOutline | null>(null)
   const [outlineFailed, setOutlineFailed] = useState(false)
   const [hover, setHover] = useState<string | null>(null)
+  // 휠 안내 — Ctrl 없이 휠을 굴리면 페이지가 그대로 스크롤되고, 지도 위에 안내를 잠깐 띄운다.
+  // 휠을 그냥 막아 두면 "줌 버튼은 있는데 휠은 왜 안 되지?" 가 된다. 막은 게 아니라 제어한 것임을 보여 준다.
+  const [wheelHint, setWheelHint] = useState(false)
+  const hintTimer = useRef<number | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -235,6 +239,13 @@ export function FestivalMap({
     const svg = svgRef.current
     if (!svg) return
     const onWheel = (e: WheelEvent) => {
+      // Ctrl(맥은 ⌘)+휠만 확대. 그 외 휠은 페이지 스크롤로 흘려보내고 안내만 띄운다 — 구글 지도 임베드와 같은 규약
+      if (!e.ctrlKey && !e.metaKey) {
+        setWheelHint(true)
+        if (hintTimer.current) window.clearTimeout(hintTimer.current)
+        hintTimer.current = window.setTimeout(() => setWheelHint(false), 1600)
+        return
+      }
       e.preventDefault()
       const p = toSvgPoint(e)
       if (!p) return
@@ -371,6 +382,18 @@ export function FestivalMap({
             </button>
           </div>
           {k > 1 && <span className="map__zoom-badge">×{k.toFixed(1)}</span>}
+          <div
+            className={`map__wheel-hint${wheelHint ? ' map__wheel-hint--on' : ''}`}
+            role="status"
+            aria-live="polite"
+            aria-hidden={!wheelHint}
+          >
+            {wheelHint && (
+              <span>
+                지도를 확대·축소하려면 <kbd>Ctrl</kbd> 키를 누른 채 스크롤하세요
+              </span>
+            )}
+          </div>
         </div>
 
         {/* 마우스를 올린(또는 선택한) 축제의 요약. 지도 안에 겹쳐 두면 가리므로 옆에 고정한다. */}

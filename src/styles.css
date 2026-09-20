@@ -2466,6 +2466,37 @@ body {
   outline-offset: -2px;
 }
 
+/* 휠 안내 오버레이 — 반투명 검정 위 흰 글자. 클릭·휠은 통과시킨다(pointer-events:none) */
+.map__wheel-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(17, 24, 39, 0.55);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  border-radius: var(--radius);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+.map__wheel-hint--on {
+  opacity: 1;
+}
+.map__wheel-hint kbd {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .map__zoom-badge {
   position: absolute;
   left: 10px;
