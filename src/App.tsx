@@ -23,6 +23,7 @@ import { AccuracyPanel } from './components/AccuracyPanel'
 import { FestivalMap } from './components/FestivalMap'
 import { SectionIcon } from './components/SectionIcon'
 import { PrintDialog } from './components/PrintDialog'
+import { useReveal } from './lib/reveal'
 
 const DEFAULT_BUDGET = 300_000_000
 
@@ -53,14 +54,19 @@ export default function App() {
   const [budgetInput, setBudgetInput] = useState(String(DEFAULT_BUDGET / 100_000_000))
   const [staffInput, setStaffInput] = useState(String(DEFAULT_STAFF_PER_1000))
   // 수용 한계(만 명). 비워두면 과거 실적으로 추정한다 — 담당자가 자기 숫자를 아는 경우에만 쓴다.
-  const [capacityInput, setCapacityInput] = useState('')
+  // null = 아직 손대지 않음(추정치를 그대로 보여 줌) · '' = 지운 상태(빈 칸 유지, 계산은 추정치)
+  const [capacityInput, setCapacityInput] = useState<string | null>(null)
   const [sources, setSources] = useState<SourcesRequest | null>(null)
   // 인쇄 항목 선택. printOff 에 든 섹션은 data-print="off" 가 붙어 종이에서 빠진다.
   const [printOpen, setPrintOpen] = useState(false)
   const [printOff, setPrintOff] = useState<Set<string>>(new Set())
+  const [printing, setPrinting] = useState(false)
   const printAttr = (id: string) => (printOff.has(id) ? 'off' : undefined)
   useEffect(() => {
-    const clear = () => setPrintOff(new Set())
+    const clear = () => {
+      setPrintOff(new Set())
+      setPrinting(false)
+    }
     window.addEventListener('afterprint', clear)
     return () => window.removeEventListener('afterprint', clear)
   }, [])
@@ -81,7 +87,9 @@ export default function App() {
   const staffPer1000 = toNumber(staffInput)
   // 0 이나 빈 값은 '입력하지 않음'으로 본다. 0명 수용은 의미가 없다.
   const capacityOverride =
-    toNumber(capacityInput) > 0 ? toNumber(capacityInput) * 10_000 : undefined
+    capacityInput != null && toNumber(capacityInput) > 0
+      ? toNumber(capacityInput) * 10_000
+      : undefined
   // 기본은 라이트. 행정 문서에 캡처해 넣는 용도가 많고,
   // OS가 다크인 실무자 환경에서 예고 없이 어두운 화면이 뜨는 것을 피한다.
   // contrast = 선명한 화면 모드 (가이드라인상 본문 명도 대비 15:1 이상)
@@ -116,7 +124,7 @@ export default function App() {
   // 반대로 '안전요원 1,000명당 N명'은 축제가 아니라 지자체의 배치 기준이므로 그대로 둔다.
   useEffect(() => {
     if (!selectedId) return
-    setCapacityInput('')
+    setCapacityInput(null)
     setBudgetInput(String(DEFAULT_BUDGET / 100_000_000))
   }, [selectedId])
 
@@ -152,7 +160,7 @@ export default function App() {
   // 전국 점지도는 선택한 축제의 시군구 자료와 무관하게 bundle 만으로 그려진다.
   // 그래서 예측 화면이 못 뜨는 경우(자료 부족·불러오기 실패)에도 같이 보여 준다.
   const mapSection = bundle ? (
-    <section className="card" id="map" data-print={printAttr('map')}>
+    <section className="card" id="map" data-print={printAttr('map')} data-reveal="">
       <div className="card__head">
         <div className="card__head-row">
           <h2 className="card__title">
@@ -167,6 +175,7 @@ export default function App() {
           festivals={bundle.festivals}
           summary={bundle.summary}
           selectedId={selectedId}
+          printing={printing}
           onSelect={(id) => {
             pickFestival(id)
             document.getElementById('brief')?.scrollIntoView({
@@ -246,6 +255,9 @@ export default function App() {
     }
     return buildBrief(forecast, report)
   }, [forecast, report, selected, bundle])
+
+  // 카드 등장 애니메이션. 축제·예측·트렌드가 바뀌면 새 카드가 생기므로 다시 관찰한다.
+  useReveal([selectedId, forecast != null, trend != null, backtest != null])
 
   // 목차와 인쇄 항목 선택이 같은 목록을 쓴다
   const sectionList = [
@@ -395,6 +407,7 @@ export default function App() {
         onClose={() => setPrintOpen(false)}
         onPrint={(excluded) => {
           setPrintOff(new Set(excluded))
+          setPrinting(true)
           setPrintOpen(false)
           // data-print 속성이 DOM 에 반영된 다음 프레임에 인쇄 대화상자를 연다
           requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
@@ -534,7 +547,12 @@ export default function App() {
                 </div>
               )}
 
-              <section className="card" id="forecast" data-print={printAttr('forecast')}>
+              <section
+                className="card"
+                id="forecast"
+                data-print={printAttr('forecast')}
+                data-reveal=""
+              >
                 <div className="card__head">
                   <div className="card__head-row">
                     <h2 className="card__title">
@@ -570,7 +588,7 @@ export default function App() {
               </section>
 
               {trend && (
-                <section className="card" id="trend" data-print={printAttr('trend')}>
+                <section className="card" id="trend" data-print={printAttr('trend')} data-reveal="">
                   <div className="card__head">
                     <div className="card__head-row">
                       <h2 className="card__title">
@@ -585,6 +603,36 @@ export default function App() {
                   </div>
                   <div className="card__body">
                     <div className="trend-stats">
+                      {/* 첫 칸은 '올해가 작년보다 어떤가' — 실무자가 이 차트에서 가장 먼저 묻는 것 */}
+                      {trend.recentIndex && (
+                        <div className="trend-stat">
+                          <p className="trend-stat__label">올해 관심도 · 작년 같은 시점 대비</p>
+                          <p
+                            className="trend-stat__value"
+                            style={{
+                              color:
+                                trend.vsLastYear != null && trend.vsLastYear >= 1.15
+                                  ? 'var(--critical)'
+                                  : trend.vsLastYear != null && trend.vsLastYear <= 0.85
+                                    ? 'var(--text-secondary)'
+                                    : undefined,
+                            }}
+                          >
+                            {trend.vsLastYear != null
+                              ? `${trend.vsLastYear.toFixed(1)}배`
+                              : trend.recentIndex.thisYear > 1
+                                ? '작년엔 검색 없음'
+                                : '아직 미미'}
+                          </p>
+                          {/* 데이터랩은 검색 '건수'를 주지 않는다 — 기간 최대를 100으로 둔 상대 지수뿐이다.
+                              검색광고 월간 검색수로 환산되는 축제만 건수로, 아니면 지수 원값으로 적는다. */}
+                          <p className="trend-stat__note">
+                            {trend.perIndex != null
+                              ? `개막 70일 전부터 오늘(D${trend.currentDday})까지 누적 검색 작년 ${Math.round(trend.recentIndex.lastYear * trend.perIndex).toLocaleString('ko-KR')}건 → 올해 ${Math.round(trend.recentIndex.thisYear * trend.perIndex).toLocaleString('ko-KR')}건`
+                              : `개막 70일 전부터 오늘(D${trend.currentDday})까지 관심도 지수 합 작년 ${Math.round(trend.recentIndex.lastYear)} → 올해 ${Math.round(trend.recentIndex.thisYear)}`}
+                          </p>
+                        </div>
+                      )}
                       {trend.liftoffDday != null && (
                         <div className="trend-stat">
                           <p className="trend-stat__label">작년 검색 급증 시점</p>
@@ -603,39 +651,12 @@ export default function App() {
                         </p>
                         <p className="trend-stat__note">
                           {trend.anchorShift === 0
-                            ? '올해 개막일과 같은 시점'
+                            ? '올해 개막일과 같은 시점 · 작년 곡선을 이 날에 맞춰 정렬'
                             : trend.anchorShift > 0
-                              ? `올해 개막일보다 ${trend.anchorShift}일 늦음`
-                              : `올해 개막일보다 ${Math.abs(trend.anchorShift)}일 이름`}
+                              ? `올해 개막일보다 ${trend.anchorShift}일 늦음 · 작년 곡선을 이 날에 맞춰 정렬`
+                              : `올해 개막일보다 ${Math.abs(trend.anchorShift)}일 이름 · 작년 곡선을 이 날에 맞춰 정렬`}
                         </p>
                       </div>
-                      {trend.vsLastYear != null && (
-                        <div className="trend-stat">
-                          <p className="trend-stat__label">작년 동시점 대비</p>
-                          <p
-                            className="trend-stat__value"
-                            style={{
-                              color:
-                                trend.vsLastYear >= 1.15
-                                  ? 'var(--critical)'
-                                  : trend.vsLastYear <= 0.85
-                                    ? 'var(--text-secondary)'
-                                    : undefined,
-                            }}
-                          >
-                            {trend.vsLastYear.toFixed(1)}배
-                          </p>
-                          {/* 데이터랩은 검색 '건수'를 주지 않는다 — 기간 최대를 100으로 둔 상대 지수뿐이다.
-                              지수 원값을 함께 적어 배수가 어디서 나왔는지 보이게 한다. 건수로 환산하면 지어낸 숫자가 된다. */}
-                          <p className="trend-stat__note">
-                            {trend.perIndex != null && trend.recentIndex
-                              ? `일평균 검색 ${Math.round(trend.recentIndex.lastYear * trend.perIndex).toLocaleString('ko-KR')}건 → ${Math.round(trend.recentIndex.thisYear * trend.perIndex).toLocaleString('ko-KR')}건`
-                              : `관심도 지수 ${trend.recentIndex ? Math.round(trend.recentIndex.lastYear) : '—'} → ${trend.recentIndex ? Math.round(trend.recentIndex.thisYear) : '—'}`}
-                            {' · 최근 7일 평균 (D'}
-                            {trend.currentDday})
-                          </p>
-                        </div>
-                      )}
                     </div>
                     <TrendPanel analysis={trend} />
                   </div>
@@ -666,7 +687,12 @@ export default function App() {
                 </div>
               )}
 
-              <section className="card" id="congestion" data-print={printAttr('congestion')}>
+              <section
+                className="card"
+                id="congestion"
+                data-print={printAttr('congestion')}
+                data-reveal=""
+              >
                 <div className="card__head">
                   <div className="card__head-row">
                     <h2 className="card__title">
@@ -682,7 +708,9 @@ export default function App() {
                       }
                     />
                   </div>
-                  <p className="card__sub">수용 한계 대비 예상 방문 규모, 날짜별</p>
+                  <p className="card__sub">
+                    날짜별 예상 방문객과 혼잡도 — 100% 기준은 아래 일 최대 수용 인원
+                  </p>
                   <div className="input-row input-row--inline">
                     <label className="budget-input">
                       일 최대 수용
@@ -694,7 +722,7 @@ export default function App() {
                         min={0}
                         step={0.1}
                         value={
-                          capacityInput === ''
+                          capacityInput == null
                             ? (forecast.estimatedCapacity / 10_000).toFixed(1)
                             : capacityInput
                         }
@@ -702,8 +730,12 @@ export default function App() {
                       />
                       <span className="budget-input__unit">만 명</span>
                     </label>
-                    {forecast.capacitySource === 'manual' && (
-                      <button type="button" className="toggle" onClick={() => setCapacityInput('')}>
+                    {capacityInput != null && (
+                      <button
+                        type="button"
+                        className="toggle"
+                        onClick={() => setCapacityInput(null)}
+                      >
                         추정치로 되돌리기
                       </button>
                     )}
@@ -730,7 +762,7 @@ export default function App() {
                 </div>
               </section>
 
-              <section className="card" id="budget" data-print={printAttr('budget')}>
+              <section className="card" id="budget" data-print={printAttr('budget')} data-reveal="">
                 <div className="card__head">
                   <div className="festival-head">
                     <div>
@@ -813,7 +845,12 @@ export default function App() {
                 </section>
               )}
 
-              <section className="card card--plain" id="sources" data-print={printAttr('sources')}>
+              <section
+                className="card card--plain"
+                id="sources"
+                data-print={printAttr('sources')}
+                data-reveal=""
+              >
                 <div className="card__head">
                   <h2 className="card__title">
                     <SectionIcon name="sources" />

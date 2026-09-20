@@ -74,10 +74,6 @@ function median(xs: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
-function mean(xs: number[]): number {
-  return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0
-}
-
 export function analyzeTrend(
   festival: Festival,
   trend: FestivalTrend | undefined,
@@ -111,7 +107,10 @@ export function analyzeTrend(
     for (let k = -70; k <= span + 10; k++) {
       const d = addDays(anchor, k)
       if (until && d > until) break
-      const ratio = byDate.get(d)
+      // 데이터랩은 검색이 0인 날을 응답에서 아예 뺀다. 수집 구간 안인데 값이 없으면 0으로 그린다 —
+      // 비워 두면 새로 생긴 축제의 작년 곡선이 개막 열흘 전에서 뚝 끊긴 것처럼 보인다.
+      const inRange = d >= trend.from && d <= trend.to
+      const ratio = byDate.get(d) ?? (inRange ? 0 : undefined)
       if (ratio == null) continue
       out.push({ dday: k, d, ratio })
     }
@@ -123,20 +122,16 @@ export function analyzeTrend(
 
   if (lastYear.length < 20) return null
 
-  // 작년 같은 시점 대비 — 최근 7일 평균끼리 비교
+  // 작년 같은 시점 대비 — 개막 70일 전부터 오늘까지의 관심도 '누적'끼리 비교한다.
+  // 최근 7일 평균은 검색이 잠잠한 주에 걸리면 0 대 0 이 되어 아무 말도 못 한다.
   let vsLastYear: number | null = null
   let recentIndex: { thisYear: number; lastYear: number } | null = null
   if (thisYear.length >= 3) {
-    const window = thisYear.slice(-7)
-    const from = window[0].dday
-    const to = window[window.length - 1].dday
-    const ref = lastYear.filter((p) => p.dday >= from && p.dday <= to)
-    const a = mean(window.map((p) => p.ratio))
-    const b = mean(ref.map((p) => p.ratio))
-    if (b > 0.5) {
-      vsLastYear = a / b
-      recentIndex = { thisYear: a, lastYear: b }
-    }
+    const until = thisYear[thisYear.length - 1].dday
+    const a = thisYear.reduce((acc, p) => acc + p.ratio, 0)
+    const b = lastYear.filter((p) => p.dday <= until).reduce((acc, p) => acc + p.ratio, 0)
+    recentIndex = { thisYear: a, lastYear: b }
+    if (b > 1) vsLastYear = a / b
   }
 
   // 작년 기준선: 개막 70~40일 전의 조용한 구간

@@ -32,16 +32,21 @@ function BiasNote({ row }: { row: BacktestRow }) {
       </p>
     )
   }
+  // peakErrPct = (예측 − 실제) / 실제. −45% 면 예측이 실제의 55%, 즉 실제는 예측의 1.8배였다는 뜻.
+  const actualOverPred = 100 / (100 + row.peakErrPct)
   return (
     <p className={`accuracy__bias accuracy__bias--${under ? 'under' : 'over'}`}>
-      과거 검증에서 이 모델은 {row.year}년 {row.festival}의 피크를{' '}
+      <strong>이 축제는 예측이 {under ? '보수적' : '낙관적'}으로 나오는 편입니다.</strong>{' '}
+      {row.year}년 {row.festival}을 개막 전날 시점으로 되돌려 예측해 보니, 가장 붐빈 날의 예측이
+      실제보다{' '}
       <strong>
-        {pct(size, 0)} {under ? '낮게' : '높게'}
+        {pct(size, 0)} {under ? '낮았습니다' : '높았습니다'}
       </strong>{' '}
-      잡았습니다.{' '}
+      (실제 = 예측의 {actualOverPred.toFixed(1)}배).{' '}
       {under
-        ? '화면의 혼잡도보다 실제가 더 붐빌 수 있으므로, 인력·주차 계획에 여유를 두십시오.'
-        : '화면의 혼잡도가 실제보다 높게 나올 수 있으므로, 과잉 배치가 되지 않도록 검토하십시오.'}
+        ? `올해 화면의 피크 혼잡도도 실제보다 낮을 수 있으니, 피크일 인력·주차는 표시값의 ${actualOverPred.toFixed(1)}배까지 열어 두는 것이 안전합니다.`
+        : '올해 화면의 피크 혼잡도가 실제보다 높게 나올 수 있으니, 과잉 배치가 되지 않도록 검토하십시오.'}{' '}
+      모델 전체(179건)의 평균 오차는 위 카드의 수치입니다.
     </p>
   )
 }

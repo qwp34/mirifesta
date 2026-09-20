@@ -95,6 +95,7 @@ export function BriefPanel({ brief, printOff }: { brief: Brief; printOff?: boole
       className={`brief brief--${brief.level}`}
       id="brief"
       data-print={printOff ? 'off' : undefined}
+      data-reveal=""
     >
       <div className="brief__head">
         {/* 다른 섹션 제목과 같은 급으로 맞춘다. 판정문이 그 아래에서 크게 선다 */}

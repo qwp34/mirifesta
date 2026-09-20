@@ -143,7 +143,10 @@ export function buildReport(
   const advisories: Advisory[] = []
 
   if (criticalDays.length > 0) {
-    const shown = criticalDays.slice(0, 4).map((d) => formatKorean(d.d)).join(', ')
+    const shown = criticalDays
+      .slice(0, 4)
+      .map((d) => formatKorean(d.d))
+      .join(', ')
     const more = criticalDays.length > 4 ? ` 외 ${criticalDays.length - 4}일` : ''
     advisories.push({
       level: 'critical',
@@ -224,7 +227,8 @@ export function briefLevel(forecast: Forecast): AdvisoryLevel {
   const c = forecast.peak.congestion
   if (c >= 110) return 'critical'
   if (c > 100) return 'serious'
-  if (c >= 70) return 'warning'
+  // 달력·KPI 의 '주의' 경계(90%)와 같은 값에서 자른다 — 머리글 배지가 '주의'인데 달력은 '보통'이면 안 된다
+  if (c >= 90) return 'warning'
   return 'good'
 }
 

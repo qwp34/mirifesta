@@ -69,14 +69,15 @@ export function KpiRow({ forecast, asOf }: { forecast: Forecast; asOf?: string }
         </div>
 
         <div className={`kpi${peakTone}`}>
-          <span className="kpi__label">최대 혼잡도 (수용 한계 대비)</span>
+          <span className="kpi__label">최대 혼잡도</span>
           <p className="kpi__value">
             {peak.congestion}
             <span className="kpi__unit">%</span>
             <Signal level={peak.level} />
           </p>
           <p className="kpi__note">
-            과거 최대 수용 실적 일 {forecast.capacity.toLocaleString('ko-KR')}명 기준
+            {forecast.capacitySource === 'manual' ? '입력한' : '과거 실적 추정'} 일 최대 수용{' '}
+            {forecast.capacity.toLocaleString('ko-KR')}명 = 100%
           </p>
         </div>
       </div>

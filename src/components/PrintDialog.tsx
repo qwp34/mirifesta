@@ -49,7 +49,9 @@ export function PrintDialog({
         <div>
           <h2 className="modal__title">인쇄 항목 선택</h2>
           <p className="modal__sub">
-            체크한 항목만 종이에 나갑니다. 축제 제목과 종합 수요 요약은 항상 포함됩니다.
+            체크한 항목만 인쇄됩니다.
+            <br />
+            축제 제목과 종합 수요 요약은 항상 포함됩니다.
           </p>
         </div>
         <button type="button" className="modal__close" onClick={onClose} aria-label="닫기">

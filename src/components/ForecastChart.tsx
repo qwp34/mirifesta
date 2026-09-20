@@ -445,7 +445,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
             </div>
           )}
           <div className="tooltip__row">
-            <span className="tooltip__key">수용 한계 대비</span>
+            <span className="tooltip__key">혼잡도</span>
             <b>{hovered.congestion}%</b>
           </div>
         </div>
@@ -464,7 +464,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
                 <th scope="col">요일</th>
                 <th scope="col">미리페스타</th>
                 <th scope="col">관광공사 기준선</th>
-                <th scope="col">수용 한계 대비</th>
+                <th scope="col">혼잡도</th>
               </tr>
             </thead>
             <tbody>

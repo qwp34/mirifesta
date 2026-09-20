@@ -111,11 +111,14 @@ export function FestivalMap({
   festivals,
   summary,
   selectedId,
+  printing = false,
   onSelect,
 }: {
   festivals: Festival[]
   summary?: Record<string, FestivalSummary>
   selectedId: string
+  /** 인쇄 중 — 확대 없이도 겹치지 않는 범위에서 최대한 많은 축제 이름을 적는다 */
+  printing?: boolean
   onSelect: (id: string) => void
 }) {
   const [outline, setOutline] = useState<KoreaOutline | null>(null)
@@ -202,7 +205,11 @@ export function FestivalMap({
   }, [outline])
 
   const active = dots.find((d) => d.f.id === (hover ?? selectedId)) ?? null
-  const selected = dots.find((d) => d.f.id === selectedId) ?? null
+
+  /* 이름표. 확대(×2.5 이상)하거나 인쇄할 때, 겹치지 않는 것만 골라 적는다.
+     추가 방문객이 큰 축제부터 자리를 잡고, 이미 놓인 이름표·점과 부딪히면 건너뛴다.
+     선택한 축제는 항상 첫 순서라 절대 빠지지 않는다. */
+  const LABEL_ZOOM = 2.5
 
   /* ── 확대·이동 ──
      수도권처럼 점이 몰린 곳은 기본 배율에서 구분이 안 된다. 휠로 확대, 끌어서 이동, 버튼으로도 조작.
@@ -287,6 +294,53 @@ export function FestivalMap({
     drag.current = null
   }
   const suppressClick = () => lastMoved.current
+
+  // 인쇄는 전국 전체를 한 장에 — 확대해 둔 상태였어도 전체 보기로 되돌린다
+  useEffect(() => {
+    if (printing) setView({ x: 0, y: 0, w: W, h: H })
+  }, [printing])
+
+  const labels = useMemo(() => {
+    const showAll = printing || k >= LABEL_ZOOM
+    const size = printing ? 9 : 13 / k
+    const charW = size * 0.92 // 한글 글자폭 근사 (viewBox 단위)
+    const order = [...dots].sort((a, b) => {
+      if (a.f.id === selectedId) return -1
+      if (b.f.id === selectedId) return 1
+      return (b.s?.upliftVisitors ?? 0) - (a.s?.upliftVisitors ?? 0)
+    })
+    const placed: { x1: number; y1: number; x2: number; y2: number }[] = []
+    // 점 자체도 장애물 — 이름표가 다른 점을 덮지 않게
+    const dotBoxes = dots.map((d) => ({
+      x1: d.x - d.r / k,
+      y1: d.y - d.r / k,
+      x2: d.x + d.r / k,
+      y2: d.y + d.r / k,
+    }))
+    const hits = (b: (typeof placed)[number]) =>
+      placed.some((p) => !(b.x2 < p.x1 || b.x1 > p.x2 || b.y2 < p.y1 || b.y1 > p.y2)) ||
+      dotBoxes.some((p) => !(b.x2 < p.x1 || b.x1 > p.x2 || b.y2 < p.y1 || b.y1 > p.y2))
+    const out: { d: Dot; size: number }[] = []
+    for (const d of order) {
+      const isSel = d.f.id === selectedId
+      if (!isSel && !showAll) continue
+      // 화면 밖 점은 건너뛴다 (인쇄는 전체 지도라 전부 안)
+      if (
+        !printing &&
+        (d.x < view.x || d.x > view.x + view.w || d.y < view.y || d.y > view.y + view.h)
+      )
+        continue
+      const w = d.f.title.length * charW
+      const yTop = d.y - (d.r + 8) / k - size
+      const box = { x1: d.x - w / 2, y1: yTop, x2: d.x + w / 2, y2: yTop + size * 1.1 }
+      // 지도 밖으로 잘리는 이름표는 적지 않는다
+      if (!isSel && (box.x1 < 0 || box.x2 > W)) continue
+      if (!isSel && hits(box)) continue
+      placed.push(box)
+      out.push({ d, size })
+    }
+    return out
+  }, [dots, k, view, selectedId, printing])
 
   return (
     <div className="map">
@@ -388,18 +442,19 @@ export function FestivalMap({
               )
             })}
 
-            {/* 선택한 축제의 이름은 항상 지도 위에 남긴다 */}
-            {selected && (
+            {/* 선택한 축제의 이름은 항상 지도 위에 남기고, 확대·인쇄 시엔 겹치지 않는 이웃도 적는다 */}
+            {labels.map((l) => (
               <text
-                x={selected.x}
-                y={selected.y - (selected.r + 8) / k}
+                key={l.d.f.id}
+                x={l.d.x}
+                y={l.d.y - (l.d.r + 8) / k}
                 textAnchor="middle"
-                className="map__label"
-                style={{ ...HALO, fontSize: 13 / k, strokeWidth: 4 / k }}
+                className={`map__label${l.d.f.id === selectedId ? ' map__label--selected' : ''}`}
+                style={{ ...HALO, fontSize: l.size, strokeWidth: 4 / k }}
               >
-                {selected.f.title}
+                {l.d.f.title}
               </text>
-            )}
+            ))}
           </svg>
           <div className="map__zoom" role="group" aria-label="지도 확대·축소">
             <button type="button" onClick={() => zoomAt(1.5)} aria-label="확대">
@@ -460,7 +515,7 @@ export function FestivalMap({
               {active.s ? (
                 <dl className="map__card-stats">
                   <div>
-                    <dt>피크 혼잡도 (수용 한계 대비)</dt>
+                    <dt>피크 혼잡도</dt>
                     <dd>
                       <span className={`map__chip map__chip--${active.s.peakLevel}`}>
                         {LEVEL_LABEL[active.s.peakLevel]}

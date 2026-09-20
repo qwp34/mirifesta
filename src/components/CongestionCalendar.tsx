@@ -4,40 +4,6 @@ import { manCount } from '../lib/format'
 import { dateTone, holidayName } from '../lib/holidays'
 import { EmptyState } from './Placeholders'
 
-/**
- * 축제 기간 칸 위쪽 띠의 색 — 혼잡도에 따라 초록(여유) → 노랑(보통) → 주황(주의) → 빨강(위험)으로
- * 연속해서 바뀐다. 칩이 4단계로 끊어 말한다면, 띠는 "같은 보통이라도 89%는 71%보다 붉다"를 보여 준다.
- * 색 정지점은 등급 경계(70·90·100%)와 같다. 색만으로 뜻을 전하지 않도록 칩 글자와 백분율은 그대로 둔다.
- */
-const BAND_STOPS: [number, [number, number, number]][] = [
-  [0, [12, 163, 12]], // --good
-  [69, [12, 163, 12]],
-  [70, [242, 183, 5]], // 노랑
-  [90, [236, 111, 43]], // 주황
-  [100, [208, 59, 59]], // --critical
-  [130, [140, 26, 26]], // 초과가 커질수록 더 짙게
-]
-
-function bandRgb(congestion: number): [number, number, number] {
-  const c = Math.max(0, Math.min(130, congestion))
-  for (let i = 1; i < BAND_STOPS.length; i++) {
-    const [c0, a] = BAND_STOPS[i - 1]
-    const [c1, b] = BAND_STOPS[i]
-    if (c <= c1) {
-      const t = c1 === c0 ? 0 : (c - c0) / (c1 - c0)
-      return [0, 1, 2].map((k) => Math.round(a[k] + (b[k] - a[k]) * t)) as [number, number, number]
-    }
-  }
-  return BAND_STOPS[BAND_STOPS.length - 1][1]
-}
-
-/** 왼쪽은 흰색을 섞은 옅은 톤, 오른쪽은 원색 — 한 칸 안에서도 방향이 있는 띠 */
-function bandGradient(congestion: number): string {
-  const [r, g, b] = bandRgb(congestion)
-  const tint = (v: number) => Math.round(v + (255 - v) * 0.45)
-  return `linear-gradient(90deg, rgb(${tint(r)}, ${tint(g)}, ${tint(b)}), rgb(${r}, ${g}, ${b}))`
-}
-
 const LEVEL_LABEL: Record<CongestionLevel, string> = {
   low: '여유',
   normal: '보통',
@@ -74,11 +40,6 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
               className={`calendar__cell calendar__cell--${cell.level} ${
                 cell.isFestival ? 'calendar__cell--festival' : 'calendar__cell--outside'
               }${dateTone(cell.d) ? ` calendar__cell--${dateTone(cell.d)}` : ''}`}
-              style={
-                cell.isFestival
-                  ? { ['--band' as string]: bandGradient(cell.congestion) }
-                  : undefined
-              }
             >
               {/* 공휴일은 날짜를 붉게, 이름을 함께 적는다. 방문객이 그날 튀는 이유를
                   숫자를 보기 전에 알아야 한다 — "10/6 월요일인데 왜 피크지?" 를 없앤다. */}
@@ -97,7 +58,7 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
               </span>
               {/* 혼잡도는 버리지 않는다. 칩의 색을 정한 근거이자
                   '수용 한계 대비 어디쯤인가'를 말하는 유일한 수치다. */}
-              <span className="calendar__ratio">한계 대비 {cell.congestion}%</span>
+              <span className="calendar__ratio">혼잡도 {cell.congestion}%</span>
             </div>
           ),
         )}
@@ -117,8 +78,9 @@ export function CongestionCalendar({ days }: { days: ForecastDay[] }) {
           (전례 없는 규모 — 사전 예약·입장 분산·셔틀 증차 검토)
         </li>
         <li>
-          위에 색 띠가 있는 칸이 축제 기간 — 띠 색은 그날 혼잡도 (초록 여유 → 노랑 보통 → 주황 주의
-          → 빨강 위험) · 옅게 표시된 날은 기간 밖 · 붉은 날짜는 공휴일·일요일, 푸른 날짜는 토요일
+          위에 색 띠가 있는 칸이 축제 기간 — 띠·테두리·등급 칩이 같은 색 (초록 여유 · 노랑 보통 ·
+          주황 주의 · 빨강 위험) · 옅게 표시된 날은 기간 밖 · 붉은 날짜는 공휴일·일요일, 푸른 날짜는
+          토요일
         </li>
       </ul>
     </>
