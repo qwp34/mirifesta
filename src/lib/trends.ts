@@ -120,6 +120,12 @@ export function analyzeTrend(
   const lastYear = slice(lastStart)
   const thisYear = slice(thisStart, today)
 
+  // 진행 중인 올해 곡선은 끝점이 0으로 곤두박질치면 안 된다. 데이터랩이 아직 공표하지 않은
+  // 최근 날짜가 수집 구간(trend.to) 안에 들어오면 위 slice 가 0으로 채우는데, 그건 '검색이 0'이
+  // 아니라 '아직 안 나온 날'이다. 끝에서부터 실측이 없는(=0으로 조작된) 날만 걷어내
+  // 실제 값이 있는 마지막 날에서 선이 끝나게 한다. 중간의 진짜 0인 날은 건드리지 않는다.
+  while (thisYear.length && !byDate.has(thisYear[thisYear.length - 1].d)) thisYear.pop()
+
   if (lastYear.length < 20) return null
 
   // 작년 같은 시점 대비 — 개막 70일 전부터 오늘까지의 관심도 '누적'끼리 비교한다.
