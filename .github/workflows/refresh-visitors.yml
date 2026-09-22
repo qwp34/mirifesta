@@ -91,8 +91,8 @@ jobs:
       - name: 변경분 커밋
         run: |
           rm -f .env public/data/bundle.backup.json
-          git config user.name "mirifesta-bot"
-          git config user.email "bot@users.noreply.github.com"
+          git config user.name "qwp34"
+          git config user.email "qwp1@kakao.com"
           git add public/data
           if git diff --cached --quiet; then
             echo "변경 없음 — 커밋하지 않음"
